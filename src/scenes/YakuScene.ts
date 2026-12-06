@@ -9,6 +9,7 @@ import {
   YAKU_MULT,
   evaluateYaku,
   yakuHints,
+  type YakuHint,
   type YakuHit,
   type YakuId,
   type YakuScore,
@@ -102,6 +103,8 @@ export class YakuScene extends Phaser.Scene {
   private hpBar!: Bar;
   private shown = 0;
   private icons = new Map<string, Phaser.GameObjects.Container>();
+  /** The places lit for the held piece */
+  private lit: YakuHint[] = [];
 
   constructor() {
     super('Yaku');
@@ -226,19 +229,18 @@ export class YakuScene extends Phaser.Scene {
         10,
       );
     }
-    // Where the held piece makes a 役 (the best few places)
+    // Where the held piece makes the board stronger (the best few places): gold where it makes a
+    // new 役, pale where it only adds power
     const hints = this.held ? yakuHints(board, items, this.held) : [];
-    const lit = hints.filter((h) => h.delta > 0 && h.made.length > 0).slice(0, 3);
+    const lit = hints.filter((h) => h.delta > 0).slice(0, 3);
+    this.lit = lit;
     lit.forEach((h, k) => {
       for (const c of h.cover) {
         const p = this.cellXY(c);
-        g.fillStyle(0xffd54f, k === 0 ? 0.42 : 0.2).fillRoundedRect(
-          p.x - CELL / 2 + 3,
-          p.y - CELL / 2 + 3,
-          CELL - 6,
-          CELL - 6,
-          10,
-        );
+        g.fillStyle(
+          h.made.length ? 0xffd54f : 0xa8c8ff,
+          h.made.length ? (k === 0 ? 0.42 : 0.24) : 0.14,
+        ).fillRoundedRect(p.x - CELL / 2 + 3, p.y - CELL / 2 + 3, CELL - 6, CELL - 6, 10);
       }
     });
     // Pieces
@@ -292,18 +294,24 @@ export class YakuScene extends Phaser.Scene {
     // The hand
     hand.forEach((uid, i) => {
       const it = items.get(uid)!;
-      const x = W / 2 + (i - (YAKU_RUN.hand - 1) / 2) * HAND_SLOT;
+      const slot = this.handSlot();
+      const x = this.handX(i);
       const { w, h } = shapeBox(shapeOf(it));
-      const ic = this.icon(it, x, HAND_Y, it.shape ? Math.floor(104 / Math.max(w, h)) : 96);
+      const ic = this.icon(
+        it,
+        x,
+        HAND_Y,
+        it.shape ? Math.floor((slot - 8) / Math.max(w, h)) : slot - 16,
+      );
       if (uid === this.held) {
         const ring = this.add
-          .rectangle(x, HAND_Y, HAND_SLOT - 6, 118, 0xffd54f, 0.18)
+          .rectangle(x, HAND_Y, slot - 6, 118, 0xffd54f, 0.18)
           .setStrokeStyle(3, 0xffd54f);
         this.layer.add(ring);
       }
       this.layer.add(ic);
       this.icons.set(uid, ic);
-      this.layer.add(this.dot(it, x - HAND_SLOT / 2 + 16, HAND_Y + 46, 10));
+      this.layer.add(this.dot(it, x - slot / 2 + 16, HAND_Y + 46, 10));
     });
     // Texts
     const hp = yakuEnemyHp(this.s.level);
@@ -347,12 +355,24 @@ export class YakuScene extends Phaser.Scene {
       this.render();
       return;
     }
-    this.put(this.held, cell);
+    // A tap anywhere on a lit place puts the piece exactly there
+    const hint = this.lit.find((h) => h.cover.includes(cell));
+    this.put(this.held, hint ? hint.cell : cell);
+  }
+
+  /** The hand's slot width: narrower when pieces taken off the board make it longer than usual */
+  private handSlot(): number {
+    return Math.min(HAND_SLOT, (W - 40) / Math.max(1, this.s.hand.length));
+  }
+
+  private handX(i: number): number {
+    const n = Math.max(YAKU_RUN.hand, this.s.hand.length);
+    return W / 2 + (i - (n - 1) / 2) * this.handSlot();
   }
 
   private tapHand(p: Phaser.Input.Pointer): void {
     if (this.busy) return;
-    const i = Math.round((p.x - W / 2) / HAND_SLOT + (YAKU_RUN.hand - 1) / 2);
+    const i = Math.round((p.x - this.handX(0)) / this.handSlot());
     const uid = this.s.hand[i];
     if (this.held && this.s.board.cells.includes(this.held)) {
       // A board piece in hand: back to the hand
@@ -389,8 +409,8 @@ export class YakuScene extends Phaser.Scene {
     fresh.forEach((h, k) => this.celebrate(h, k));
     if (before.total > 0 && this.score.total > before.total)
       this.popText(
-        W - 120,
-        150,
+        W / 2,
+        236,
         `+${Math.round((this.score.total / before.total - 1) * 100)}%`,
         '#fff6c0',
         38,
@@ -468,14 +488,21 @@ export class YakuScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0);
     this.fx.add(label);
+    // Pop in, stay readable, then fade
     this.tweens.add({
       targets: label,
       delay,
-      alpha: { from: 1, to: 0 },
-      y: y - 70,
-      scale: { from: 1.3, to: 1 },
-      duration: 900,
-      ease: 'Cubic.easeOut',
+      y: y - 60,
+      scale: { from: 1.5, to: 1 },
+      duration: 420,
+      ease: 'Back.easeOut',
+      onStart: () => label.setAlpha(1),
+    });
+    this.tweens.add({
+      targets: label,
+      delay: delay + 800,
+      alpha: 0,
+      duration: 300,
       onComplete: () => label.destroy(),
     });
   }
