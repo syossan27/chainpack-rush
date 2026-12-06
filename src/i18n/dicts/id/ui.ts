@@ -819,7 +819,6 @@ export const UI: Dict = {
   '最大の一撃 {n}  最高 {m}体目': 'Serangan terbesar {n}  Terjauh: musuh {m}',
   '光るマスに置くと、役ができて発火する':
     'Taruh di petak menyala untuk membuat susunan dan menembak',
-  '空いたマスに置く（今は役にならない）': 'Taruh di petak kosong (sekarang belum jadi susunan)',
   '置ける場所がない。手札を選んで捨てる':
     'Tidak ada tempat. Pilih perlengkapan di tangan lalu buang',
   捨てる手札を先に選ぶ: 'Pilih dulu perlengkapan di tangan untuk dibuang',
@@ -829,4 +828,7 @@ export const UI: Dict = {
   もう1回: 'Main lagi',
   '{n}体まとめて撃破！': '{n} kalah sekaligus!',
   '試作: 役（自分の装備）': 'Uji coba: Susunan (perlengkapanmu)',
+  ヒント: 'Petunjuk',
+  置くマスをタップ: 'Ketuk petak untuk menaruh',
+  今は役にならない: 'Sekarang belum jadi susunan',
 };

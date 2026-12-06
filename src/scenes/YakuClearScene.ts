@@ -22,7 +22,6 @@ import {
   type ClearResult,
   type YakuClearState,
 } from '../core/yakuClear';
-import { getItemDef } from '../data/items';
 import { t } from '../i18n';
 import { hapticLight, hapticMedium, hapticSuccess } from '../platform/haptics';
 import { getSave } from '../platform/store';
@@ -30,12 +29,19 @@ import { ItemIcon } from '../ui/itemIcon';
 import { Bar, Button, fitText, panel, ribbon } from '../ui/kit/widgets';
 import { ShapedIcon } from '../ui/shapedIcon';
 import { COLORS, H, W, textStyle } from '../ui/theme';
-import { DEFENSE_COLOR, ELEMENT_COLOR, YAKU_COLOR, showYakuList, yakuName } from './YakuScene';
+import {
+  YAKU_COLOR,
+  elementColorOf,
+  pieceEdge,
+  showYakuList,
+  yakuLegend,
+  yakuName,
+} from './YakuScene';
 
 const CELL = 120;
 const LEFT = (W - YAKU_CLEAR.board.w * CELL) / 2;
 const TOP = 260;
-const HAND_Y = 900;
+const HAND_Y = 876;
 const HAND_SLOT = 170;
 
 /** The run in play: kept while the app is open */
@@ -74,6 +80,8 @@ export class YakuClearScene extends Phaser.Scene {
   private hpBar!: Bar;
   private icons = new Map<string, Phaser.GameObjects.Container>();
   private lit: ClearHint[] = [];
+  /** The piece the player asked a hint for */
+  private hintFor: string | null = null;
   /** The enemy as it was before the move being shown (null: show the run as it is) */
   private shownEnemy: { level: number; hp: number; turns: number } | null = null;
 
@@ -137,27 +145,35 @@ export class YakuClearScene extends Phaser.Scene {
       .setInteractive()
       .on('pointerup', (p: Phaser.Input.Pointer) => this.tapHand(p));
 
-    new Button(this, W / 2, 1050, t('捨てる（1手使う）'), () => this.discard(), {
-      width: 380,
-      height: 80,
+    new Button(this, 250, 1008, t('捨てる（1手使う）'), () => this.discard(), {
+      width: 420,
+      height: 84,
       fontSize: 26,
       skin: 'gray',
       silent: true,
     });
-    new Button(this, 130, 1190, t('戻る'), () => this.scene.start('Base'), {
+    new Button(this, 590, 1008, t('ヒント'), () => this.hint(), {
       width: 200,
-      height: 76,
+      height: 84,
+      fontSize: 26,
+      skin: 'blue',
+      silent: true,
+    });
+    yakuLegend(this, 1084);
+    new Button(this, 130, 1204, t('戻る'), () => this.scene.start('Base'), {
+      width: 200,
+      height: 64,
       skin: 'gray',
       icon: 'back',
     });
-    new Button(this, W / 2, 1190, t('役の一覧'), () => showYakuList(this), {
+    new Button(this, W / 2, 1204, t('役の一覧'), () => showYakuList(this), {
       width: 220,
-      height: 76,
+      height: 64,
       skin: 'blue',
     });
-    new Button(this, W - 130, 1190, t('最初から'), () => this.restart(), {
+    new Button(this, W - 130, 1204, t('最初から'), () => this.restart(), {
       width: 200,
-      height: 76,
+      height: 64,
       skin: 'gray',
     });
     this.render();
@@ -190,11 +206,16 @@ export class YakuClearScene extends Phaser.Scene {
     return it.shape ? new ShapedIcon(this, x, y, it, cell) : new ItemIcon(this, x, y, it, cell - 6);
   }
 
-  private dot(it: ItemInstance, x: number, y: number, r: number): Phaser.GameObjects.Arc {
-    const el = getItemDef(it.defId).element;
-    return this.add
-      .circle(x, y, r, (el && ELEMENT_COLOR[el]) ?? DEFENSE_COLOR)
-      .setStrokeStyle(3, 0x0c0a12);
+  /** 「ヒント」: light the places where the piece in hand completes a 役 */
+  private hint(): void {
+    if (this.busy || this.s.over || !this.held) {
+      sfx('error');
+      return;
+    }
+    sfx('click');
+    this.hintFor = this.held;
+    this.render();
+    if (this.lit.length === 0) this.pop(W / 2, 960, t('今は役にならない'), COLORS.textDim, 24, 0);
   }
 
   private render(): void {
@@ -215,12 +236,15 @@ export class YakuClearScene extends Phaser.Scene {
     };
     for (let c = 0; c < board.cells.length; c++) tile(c, COLORS.cell, 1);
     // Where the held piece completes a 役: the biggest bursts
-    this.lit = this.held
-      ? clearHints(this.s, this.held)
-          .filter((h) => h.damage > 0)
-          .slice(0, 3)
-      : [];
+    // Only when asked for (「ヒント」): finding the place is the game
+    this.lit =
+      this.held && this.hintFor === this.held
+        ? clearHints(this.s, this.held)
+            .filter((h) => h.damage > 0)
+            .slice(0, 3)
+        : [];
     this.lit.forEach((h, k) => h.cover.forEach((c) => tile(c, 0xffd54f, k === 0 ? 0.45 : 0.22)));
+    const edge = this.add.graphics();
     const seen = new Set<string>();
     for (const uid of board.cells) {
       if (!uid || seen.has(uid)) continue;
@@ -231,9 +255,14 @@ export class YakuClearScene extends Phaser.Scene {
       const ic = this.icon(it, p.x, p.y, CELL);
       this.layer.add(ic);
       this.icons.set(uid, ic);
-      const first = this.cellXY(cells[0]!);
-      this.layer.add(this.dot(it, first.x - CELL / 2 + 20, first.y + CELL / 2 - 20, 12));
+      pieceEdge(
+        edge,
+        cells.map((c) => this.cellXY(c)),
+        CELL,
+        elementColorOf(it),
+      );
     }
+    this.layer.add(edge);
     for (const h of this.lit.slice(0, 1)) {
       const p = this.boxXY(h.cover);
       this.layer.add(
@@ -253,7 +282,11 @@ export class YakuClearScene extends Phaser.Scene {
       const ic = this.icon(it, x, HAND_Y, it.shape ? Math.floor(126 / Math.max(w, h)) : 116);
       this.layer.add(ic);
       this.icons.set(uid, ic);
-      this.layer.add(this.dot(it, x - HAND_SLOT / 2 + 22, HAND_Y + 52, 11));
+      this.layer.add(
+        this.add
+          .rectangle(x, HAND_Y + 66, HAND_SLOT - 40, 8, elementColorOf(it))
+          .setStrokeStyle(2, 0x0c0a12),
+      );
     });
     // While a burst plays, the enemy shown is still the one it was fired at
     const e = this.shownEnemy ?? { level: this.s.level, hp: this.s.hp, turns: this.s.turnsLeft };
@@ -274,7 +307,7 @@ export class YakuClearScene extends Phaser.Scene {
       this.held
         ? this.lit.length
           ? t('光るマスに置くと、役ができて発火する')
-          : t('空いたマスに置く（今は役にならない）')
+          : t('置くマスをタップ')
         : !clearCanPlace(this.s)
           ? t('置ける場所がない。手札を選んで捨てる')
           : t('手札の装備をタップして、盤面に置く'),

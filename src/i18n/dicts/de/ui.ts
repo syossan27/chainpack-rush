@@ -819,7 +819,6 @@ export const UI: Dict = {
   'あと {n}手': 'Noch {n} Züge',
   '最大の一撃 {n}  最高 {m}体目': 'Bester Schlag {n}  Weitester: Gegner {m}',
   '光るマスに置くと、役ができて発火する': 'Auf ein leuchtendes Feld legen: Set entsteht und feuert',
-  '空いたマスに置く（今は役にならない）': 'Auf ein leeres Feld legen (jetzt kein Set)',
   '置ける場所がない。手札を選んで捨てる': 'Kein Platz. Handteil wählen und abwerfen',
   捨てる手札を先に選ぶ: 'Zuerst ein Handteil zum Abwerfen wählen',
   手数切れ: 'Keine Züge mehr',
@@ -828,4 +827,7 @@ export const UI: Dict = {
   もう1回: 'Noch einmal',
   '{n}体まとめて撃破！': '{n} auf einmal besiegt!',
   '試作: 役（自分の装備）': 'Test: Sets (deine Ausrüstung)',
+  ヒント: 'Tipp',
+  置くマスをタップ: 'Feld antippen zum Ablegen',
+  今は役にならない: 'Jetzt kein Set',
 };

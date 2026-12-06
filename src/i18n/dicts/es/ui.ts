@@ -820,7 +820,6 @@ export const UI: Dict = {
   '最大の一撃 {n}  最高 {m}体目': 'Mejor golpe {n}  Más lejos: enemigo {m}',
   '光るマスに置くと、役ができて発火する':
     'Coloca en una casilla iluminada para formar una jugada y disparar',
-  '空いたマスに置く（今は役にならない）': 'Coloca en una casilla vacía (ahora no forma jugada)',
   '置ける場所がない。手札を選んで捨てる': 'No hay sitio. Elige una pieza de la mano y descártala',
   捨てる手札を先に選ぶ: 'Elige primero una pieza de la mano para descartar',
   手数切れ: 'Sin turnos',
@@ -829,4 +828,7 @@ export const UI: Dict = {
   もう1回: 'Otra vez',
   '{n}体まとめて撃破！': '¡{n} derrotados a la vez!',
   '試作: 役（自分の装備）': 'Prueba: Jugadas (tu equipo)',
+  ヒント: 'Pista',
+  置くマスをタップ: 'Toca una casilla para colocar',
+  今は役にならない: 'Ahora no forma jugada',
 };

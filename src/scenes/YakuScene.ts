@@ -6,7 +6,9 @@ import { sfx, sfxChainStep } from '../audio/sfx';
 import { shapeBox, shapeOf } from '../core/shapes';
 import type { ItemInstance } from '../core/types';
 import {
+  YAKU_IDS,
   YAKU_MULT,
+  basePower,
   evaluateYaku,
   yakuHints,
   type YakuHint,
@@ -133,6 +135,85 @@ export function showYakuList(scene: Phaser.Scene): void {
   );
 }
 
+/** The color of a piece's element (defense gear: gray) */
+export function elementColorOf(it: ItemInstance): number {
+  const el = getItemDef(it.defId).element;
+  return (el && ELEMENT_COLOR[el]) ?? DEFENSE_COLOR;
+}
+
+/** A thick edge in the element's color inside each of a piece's cells: what 役 are read by */
+export function pieceEdge(
+  g: Phaser.GameObjects.Graphics,
+  cells: readonly { x: number; y: number }[],
+  cell: number,
+  color: number,
+): void {
+  g.lineStyle(7, color, 1);
+  for (const p of cells)
+    g.strokeRoundedRect(p.x - cell / 2 + 6, p.y - cell / 2 + 6, cell - 12, cell - 12, 9);
+}
+
+/** The 役 as small pictures with their multipliers, always on screen (two rows of three) */
+export function yakuLegend(scene: Phaser.Scene, y: number): Phaser.GameObjects.Container {
+  const root = scene.add.container(0, 0);
+  const g = scene.add.graphics();
+  root.add(g);
+  const sq = (x: number, cy: number, color: number, size = 18) =>
+    g
+      .fillStyle(color, 1)
+      .fillRoundedRect(x, cy - size / 2, size, size, 4)
+      .lineStyle(2, 0x0c0a12, 1)
+      .strokeRoundedRect(x, cy - size / 2, size, size, 4);
+  const F = ELEMENT_COLOR.fire!;
+  const I = ELEMENT_COLOR.ice!;
+  const T = ELEMENT_COLOR.thunder!;
+  const W_ = ELEMENT_COLOR.wind!;
+  const draw: Record<YakuId, (x: number, cy: number) => void> = {
+    triple: (x, cy) => [0, 21, 42].forEach((d) => sq(x + d, cy, F)),
+    rainbow: (x, cy) => [F, T, I].forEach((c, i) => sq(x + i * 21, cy, c)),
+    pair: (x, cy) => {
+      sq(x + 8, cy, W_);
+      sq(x + 34, cy, W_);
+      g.fillStyle(0xffffff, 1).fillRect(x + 24, cy - 2, 12, 4);
+    },
+    guard: (x, cy) => [DEFENSE_COLOR, F, DEFENSE_COLOR].forEach((c, i) => sq(x + i * 21, cy, c)),
+    corners: (x, cy) => {
+      g.lineStyle(2, 0x6a6488, 1).strokeRect(x + 4, cy - 10, 52, 20);
+      for (const [dx, dy] of [
+        [0, -14],
+        [48, -14],
+        [0, 6],
+        [48, 6],
+      ] as const)
+        g.fillStyle(I, 1).fillRect(x + dx, cy + dy, 10, 10);
+    },
+    full: (x, cy) => {
+      [F, I, T, W_, DEFENSE_COLOR, F].forEach((c, i) =>
+        g.fillStyle(c, 1).fillRect(x + (i % 3) * 20, cy - 12 + Math.floor(i / 3) * 12, 19, 11),
+      );
+    },
+  };
+  YAKU_IDS.forEach((id, i) => {
+    const x = 26 + (i % 3) * 228;
+    const cy = y + Math.floor(i / 3) * 40;
+    draw[id](x, cy);
+    root.add(
+      fitText(
+        scene.add
+          .text(
+            x + 70,
+            cy,
+            `${yakuName(id)} ×${YAKU_MULT[id]}`,
+            textStyle(20, `#${YAKU_COLOR[id].toString(16).padStart(6, '0')}`),
+          )
+          .setOrigin(0, 0.5),
+        150,
+      ),
+    );
+  });
+  return root;
+}
+
 export class YakuScene extends Phaser.Scene {
   private s!: YakuRunState;
   private score!: YakuScore;
@@ -149,6 +230,8 @@ export class YakuScene extends Phaser.Scene {
   private icons = new Map<string, Phaser.GameObjects.Container>();
   /** The places lit for the held piece */
   private lit: YakuHint[] = [];
+  /** The piece the player asked a hint for (the lit places show only while it is held) */
+  private hintFor: string | null = null;
 
   constructor() {
     super('Yaku');
@@ -194,28 +277,36 @@ export class YakuScene extends Phaser.Scene {
       .setInteractive();
     handZone.on('pointerup', (p: Phaser.Input.Pointer) => this.tapHand(p));
 
-    new Button(this, W / 2, 1040, t('発火'), () => this.fire(), {
-      width: 380,
-      height: 110,
-      fontSize: 44,
+    new Button(this, 250, 1008, t('発火'), () => this.fire(), {
+      width: 420,
+      height: 92,
+      fontSize: 40,
       skin: 'gold',
       icon: 'swords',
       silent: true,
     });
-    new Button(this, 130, 1190, t('戻る'), () => this.scene.start('Base'), {
+    new Button(this, 590, 1008, t('ヒント'), () => this.hint(), {
       width: 200,
-      height: 76,
+      height: 92,
+      fontSize: 26,
+      skin: 'blue',
+      silent: true,
+    });
+    yakuLegend(this, 1084);
+    new Button(this, 130, 1204, t('戻る'), () => this.scene.start('Base'), {
+      width: 200,
+      height: 64,
       skin: 'gray',
       icon: 'back',
     });
-    new Button(this, W / 2, 1190, t('役の一覧'), () => this.showList(), {
+    new Button(this, W / 2, 1204, t('役の一覧'), () => this.showList(), {
       width: 220,
-      height: 76,
+      height: 64,
       skin: 'blue',
     });
-    new Button(this, W - 130, 1190, t('最初から'), () => this.askRestart(), {
+    new Button(this, W - 130, 1204, t('最初から'), () => this.askRestart(), {
       width: 200,
-      height: 76,
+      height: 64,
       skin: 'gray',
     });
 
@@ -249,11 +340,26 @@ export class YakuScene extends Phaser.Scene {
     return it.shape ? new ShapedIcon(this, x, y, it, cell) : new ItemIcon(this, x, y, it, cell - 6);
   }
 
-  private dot(it: ItemInstance, x: number, y: number, r: number): Phaser.GameObjects.Arc {
-    const el = getItemDef(it.defId).element;
-    return this.add
-      .circle(x, y, r, (el && ELEMENT_COLOR[el]) ?? DEFENSE_COLOR)
-      .setStrokeStyle(3, 0x0c0a12);
+  /** Why a board piece has the power it has: "6 × 三連 2 × 双子 1.5 = 18" (null: no 役) */
+  private breakdown(uid: string): string | null {
+    const kinds = [
+      ...new Set(this.score.hits.filter((h) => h.boost.includes(uid)).map((h) => h.id)),
+    ];
+    if (kinds.length === 0) return null;
+    const base = Number(basePower(this.s.items.get(uid)!).toFixed(1));
+    const parts = kinds.map((k) => `${yakuName(k)} ${YAKU_MULT[k]}`);
+    return `${base} × ${parts.join(' × ')} = ${Math.round(this.score.power.get(uid) ?? 0)}`;
+  }
+
+  /** 「ヒント」: light the best places for the piece in hand */
+  private hint(): void {
+    if (this.busy || !this.held) {
+      sfx('error');
+      return;
+    }
+    sfx('click');
+    this.hintFor = this.held;
+    this.render();
   }
 
   private render(): void {
@@ -273,9 +379,10 @@ export class YakuScene extends Phaser.Scene {
         10,
       );
     }
-    // Where the held piece makes the board stronger (the best few places): gold where it makes a
-    // new 役, pale where it only adds power
-    const hints = this.held ? yakuHints(board, items, this.held) : [];
+    // Only when asked for (「ヒント」): where the held piece makes the board stronger (the best few
+    // places), gold where it makes a new 役, pale where it only adds power. Finding the place is the
+    // game, so nothing is lit otherwise
+    const hints = this.held && this.hintFor === this.held ? yakuHints(board, items, this.held) : [];
     const lit = hints.filter((h) => h.delta > 0).slice(0, 3);
     this.lit = lit;
     lit.forEach((h, k) => {
@@ -287,7 +394,8 @@ export class YakuScene extends Phaser.Scene {
         ).fillRoundedRect(p.x - CELL / 2 + 3, p.y - CELL / 2 + 3, CELL - 6, CELL - 6, 10);
       }
     });
-    // Pieces
+    // Pieces, each edged in its element's color
+    const edge = this.add.graphics();
     for (const uid of this.score.order) {
       const it = items.get(uid)!;
       const p = this.pieceXY(uid);
@@ -295,9 +403,14 @@ export class YakuScene extends Phaser.Scene {
       if (uid === this.held) ic.setAlpha(0.55);
       this.layer.add(ic);
       this.icons.set(uid, ic);
-      const first = this.cellXY(board.cells.indexOf(uid));
-      this.layer.add(this.dot(it, first.x - CELL / 2 + 20, first.y + CELL / 2 - 20, 12));
+      pieceEdge(
+        edge,
+        board.cells.flatMap((c, i) => (c === uid ? [this.cellXY(i)] : [])),
+        CELL,
+        elementColorOf(it),
+      );
     }
+    this.layer.add(edge);
     // 役: a line through the pieces of each, and each piece's multiplier
     const lines = this.add.graphics();
     this.layer.add(lines);
@@ -309,6 +422,19 @@ export class YakuScene extends Phaser.Scene {
       lines.lineStyle(10, YAKU_COLOR[h.id], 0.55).beginPath();
       path.forEach((p, i) => (i === 0 ? lines.moveTo(p.x, p.y) : lines.lineTo(p.x, p.y)));
       lines.strokePath();
+      // Its name, between its first two pieces
+      const a = path[0]!;
+      const b = path[1]!;
+      this.layer.add(
+        this.add
+          .text(
+            (a.x + b.x) / 2,
+            (a.y + b.y) / 2 + 30,
+            `${yakuName(h.id)} ×${YAKU_MULT[h.id]}`,
+            textStyle(18, `#${YAKU_COLOR[h.id].toString(16).padStart(6, '0')}`),
+          )
+          .setOrigin(0.5),
+      );
     }
     for (const uid of this.score.order) {
       const m = this.score.mult.get(uid) ?? 1;
@@ -355,7 +481,11 @@ export class YakuScene extends Phaser.Scene {
       }
       this.layer.add(ic);
       this.icons.set(uid, ic);
-      this.layer.add(this.dot(it, x - slot / 2 + 16, HAND_Y + 46, 10));
+      this.layer.add(
+        this.add
+          .rectangle(x, HAND_Y + 58, slot - 24, 8, elementColorOf(it))
+          .setStrokeStyle(2, 0x0c0a12),
+      );
     });
     // Texts
     const hp = yakuEnemyHp(this.s.level);
@@ -367,8 +497,10 @@ export class YakuScene extends Phaser.Scene {
     this.note.setText(
       this.held
         ? this.s.board.cells.includes(this.held)
-          ? t('置くマスをタップ。手札の枠をタップで外す')
-          : t('置くマスをタップ（光るマスは役ができる）')
+          ? (this.breakdown(this.held) ?? t('置くマスをタップ。手札の枠をタップで外す'))
+          : this.hintFor === this.held
+            ? t('置くマスをタップ（光るマスは役ができる）')
+            : t('置くマスをタップ')
         : global.length
           ? global.map((h) => `${yakuName(h.id)} ×${YAKU_MULT[h.id]}`).join('  ')
           : this.score.order.length === 0

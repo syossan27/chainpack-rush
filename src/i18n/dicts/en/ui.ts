@@ -810,7 +810,6 @@ export const UI: Dict = {
   'あと {n}手': '{n} turns left',
   '最大の一撃 {n}  最高 {m}体目': 'Best burst {n}  Furthest: enemy {m}',
   '光るマスに置くと、役ができて発火する': 'Place on a lit cell to complete a set and fire',
-  '空いたマスに置く（今は役にならない）': 'Place on an empty cell (no set right now)',
   '置ける場所がない。手札を選んで捨てる': 'Nowhere to place. Pick a hand piece and discard it',
   捨てる手札を先に選ぶ: 'Pick a hand piece to discard first',
   手数切れ: 'Out of turns',
@@ -819,4 +818,7 @@ export const UI: Dict = {
   もう1回: 'Play again',
   '{n}体まとめて撃破！': '{n} defeated at once!',
   '試作: 役（自分の装備）': 'Trial: Sets (your gear)',
+  ヒント: 'Hint',
+  置くマスをタップ: 'Tap a cell to place it',
+  今は役にならない: 'No set right now',
 };

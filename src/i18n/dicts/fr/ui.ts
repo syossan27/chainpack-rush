@@ -827,8 +827,6 @@ export const UI: Dict = {
   '最大の一撃 {n}  最高 {m}体目': 'Meilleur coup {n}  Plus loin : ennemi {m}',
   '光るマスに置くと、役ができて発火する':
     'Posez sur une case éclairée pour former une combinaison et tirer',
-  '空いたマスに置く（今は役にならない）':
-    "Posez sur une case vide (pas de combinaison pour l'instant)",
   '置ける場所がない。手札を選んで捨てる':
     'Aucune place. Choisissez une pièce de la main et défaussez-la',
   捨てる手札を先に選ぶ: "Choisissez d'abord une pièce de la main à défausser",
@@ -838,4 +836,7 @@ export const UI: Dict = {
   もう1回: 'Rejouer',
   '{n}体まとめて撃破！': "{n} vaincus d'un coup !",
   '試作: 役（自分の装備）': 'Essai : Combinaisons (votre équipement)',
+  ヒント: 'Indice',
+  置くマスをタップ: 'Touchez une case pour poser',
+  今は役にならない: "Pas de combinaison pour l'instant",
 };
