@@ -817,4 +817,5 @@ export const UI: Dict = {
   '{n}体目まで': 'Reached enemy {n}',
   '最大の一撃 {n}': 'Best burst {n}',
   もう1回: 'Play again',
+  '{n}体まとめて撃破！': '{n} defeated at once!',
 };

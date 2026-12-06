@@ -836,4 +836,5 @@ export const UI: Dict = {
   '{n}体目まで': "Jusqu'à l'ennemi {n}",
   '最大の一撃 {n}': 'Meilleur coup {n}',
   もう1回: 'Rejouer',
+  '{n}体まとめて撃破！': "{n} vaincus d'un coup !",
 };

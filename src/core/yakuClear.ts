@@ -91,8 +91,8 @@ export interface ClearResult {
   /** The pieces that fired, in firing order, with their power */
   fired: { uid: string; power: number; mult: number }[];
   damage: number;
-  /** The enemy fell */
-  kill: boolean;
+  /** Enemies that fell (damage past one enemy's HP goes on to the next) */
+  kills: number;
   /** The run ended (out of turns) */
   over: boolean;
 }
@@ -102,25 +102,29 @@ const NOTHING: ClearResult = {
   hits: [],
   fired: [],
   damage: 0,
-  kill: false,
+  kills: 0,
   over: false,
 };
 
 /** One turn passes: the enemy falls, or the turns run down */
-function endTurn(s: YakuClearState, damage: number): { kill: boolean; over: boolean } {
+function endTurn(s: YakuClearState, damage: number): { kills: number; over: boolean } {
   s.moves++;
   s.hp -= damage;
-  if (s.hp <= 0) {
+  let kills = 0;
+  while (s.hp <= 0) {
     s.level++;
-    s.hp = clearEnemyHp(s.level);
+    s.hp += clearEnemyHp(s.level);
+    kills++;
+  }
+  if (kills > 0) {
     s.turnsLeft = YAKU_CLEAR.turns;
     refill(s);
-    return { kill: true, over: false };
+    return { kills, over: false };
   }
   s.turnsLeft--;
   refill(s);
   if (s.turnsLeft <= 0) s.over = true;
-  return { kill: false, over: s.over };
+  return { kills: 0, over: s.over };
 }
 
 /** What putting a hand piece at `cell` would do, without doing it */

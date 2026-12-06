@@ -81,17 +81,26 @@ describe('役（消す）', () => {
     expect(clearPut(s, 'b', 0).ok).toBe(false);
   });
 
-  it('敵を倒すと次の敵になり、手数が戻る', () => {
+  it('敵を倒すと次の敵になり、手数が戻る。余ったダメージは次の敵へ', () => {
     const s = runWith([item('a', 'torch'), item('b', 'torch')], 1);
     s.turnsLeft = 2;
     clearPut(s, 'a', 0);
     const r = clearPut(s, 'b', 1);
-    expect([r.kill, s.level, s.turnsLeft, s.hp]).toEqual([
-      true,
-      2,
-      YAKU_CLEAR.turns,
-      clearEnemyHp(2),
-    ]);
+    expect([r.kills, s.level, s.turnsLeft]).toEqual([1, 2, YAKU_CLEAR.turns]);
+    expect(s.hp).toBe(1 - r.damage + clearEnemyHp(2));
+  });
+
+  it('大きな一撃は、何体もまとめて倒す', () => {
+    const s = runWith(
+      [item('a', 'flame_staff'), item('b', 'flame_staff'), item('c', 'flame_staff')],
+      1,
+    );
+    clearPut(s, 'a', 0);
+    clearPut(s, 'c', 2);
+    const r = clearPut(s, 'b', 1);
+    // 90 damage: past enemy 1 (1 left), enemy 2 (36) and enemy 3 (43)
+    expect([r.damage, r.kills, s.level]).toEqual([90, 3, 4]);
+    expect(s.hp).toBe(1 - 90 + clearEnemyHp(2) + clearEnemyHp(3) + clearEnemyHp(4));
   });
 
   it('手数が尽きると終わり。捨てるのも1手', () => {

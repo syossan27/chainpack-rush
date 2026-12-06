@@ -55,6 +55,8 @@ export class YakuClearScene extends Phaser.Scene {
   private hpBar!: Bar;
   private icons = new Map<string, Phaser.GameObjects.Container>();
   private lit: ClearHint[] = [];
+  /** The enemy as it was before the move being shown (null: show the run as it is) */
+  private shownEnemy: { level: number; hp: number; turns: number } | null = null;
 
   constructor() {
     super('YakuClear');
@@ -66,6 +68,7 @@ export class YakuClearScene extends Phaser.Scene {
     this.s = run;
     this.held = null;
     this.busy = false;
+    this.shownEnemy = null;
     this.add.existing(ribbon(this, W / 2, 56, t('試作: 役（消す）')));
 
     panel(this, W / 2, 168, W - 40, 130, 'inset');
@@ -218,13 +221,15 @@ export class YakuClearScene extends Phaser.Scene {
       this.icons.set(uid, ic);
       this.layer.add(this.dot(it, x - HAND_SLOT / 2 + 22, HAND_Y + 52, 11));
     });
-    const max = clearEnemyHp(this.s.level);
+    // While a burst plays, the enemy shown is still the one it was fired at
+    const e = this.shownEnemy ?? { level: this.s.level, hp: this.s.hp, turns: this.s.turnsLeft };
+    const max = clearEnemyHp(e.level);
     this.enemyText.setText(
-      t('敵 {n}体目  HP {hp} / {max}', { n: this.s.level, hp: Math.max(0, this.s.hp), max }),
+      t('敵 {n}体目  HP {hp} / {max}', { n: e.level, hp: Math.max(0, e.hp), max }),
     );
-    this.hpBar.setRatio(this.s.hp / max);
-    this.turnText.setText(t('あと {n}手', { n: this.s.turnsLeft }));
-    this.turnText.setColor(this.s.turnsLeft <= 2 ? COLORS.textWarn : COLORS.gold);
+    this.hpBar.setRatio(e.hp / max);
+    this.turnText.setText(t('あと {n}手', { n: e.turns }));
+    this.turnText.setColor(e.turns <= 2 ? COLORS.textWarn : COLORS.gold);
     this.bestText.setText(
       t('最大の一撃 {n}  最高 {m}体目', {
         n: this.s.bestBurst,
@@ -264,6 +269,7 @@ export class YakuClearScene extends Phaser.Scene {
     // A tap anywhere on a lit place puts the piece exactly there
     const cell = this.lit.find((h) => h.cover.includes(tapped))?.cell ?? tapped;
     const level = this.s.level;
+    const before = { level, hp: this.s.hp, turns: this.s.turnsLeft };
     const uid = this.held;
     const cover = clearCover(this.s, uid, cell);
     if (!cover) {
@@ -280,6 +286,7 @@ export class YakuClearScene extends Phaser.Scene {
     const r = clearPut(this.s, uid, cell);
     this.held = null;
     hapticLight();
+    if (r.fired.length) this.shownEnemy = before;
     this.play(r, level, ghosts);
   }
 
@@ -352,15 +359,30 @@ export class YakuClearScene extends Phaser.Scene {
         this.cameras.main.shake(180, 0.008);
         hapticSuccess();
       } else hapticMedium();
-      this.busy = false;
-      this.after(r, level);
+      // The enemy it was fired at takes the damage; then the board and the enemy as they are now
+      if (this.shownEnemy) {
+        this.shownEnemy.hp -= r.damage;
+        this.render();
+      }
+      this.time.delayedCall(r.kills > 0 ? 320 : 120, () => {
+        this.shownEnemy = null;
+        this.busy = false;
+        this.after(r, level);
+      });
     });
   }
 
   private after(r: ClearResult, level?: number): void {
-    if (r.kill) {
-      sfx('enemyDown');
-      this.pop(W / 2, 210, t('撃破！'), '#ffe070', 50, 0);
+    if (r.kills > 0) {
+      sfx(r.kills > 1 ? 'bossDown' : 'enemyDown');
+      this.pop(
+        W / 2,
+        210,
+        r.kills > 1 ? t('{n}体まとめて撃破！', { n: r.kills }) : t('撃破！'),
+        '#ffe070',
+        r.kills > 1 ? 56 : 50,
+        0,
+      );
       bestLevel = Math.max(bestLevel, this.s.level);
     }
     this.render();
