@@ -828,4 +828,5 @@ export const UI: Dict = {
   '最大の一撃 {n}': 'Serangan terbesar {n}',
   もう1回: 'Main lagi',
   '{n}体まとめて撃破！': '{n} kalah sekaligus!',
+  '試作: 役（自分の装備）': 'Uji coba: Susunan (perlengkapanmu)',
 };

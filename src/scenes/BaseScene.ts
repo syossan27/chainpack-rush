@@ -629,6 +629,18 @@ export class BaseScene extends Phaser.Scene {
           skin: 'gold',
         }),
       );
+    // … and with the player's own gear as the pieces (read only)
+    if (debugMenuAllowed() && save.settings.debug)
+      this.root.add(
+        new Button(
+          this,
+          W / 2,
+          462,
+          t('試作: 役（自分の装備）'),
+          () => this.scene.start('YakuClear', { own: true }),
+          { height: 52, fontSize: 20, width: 400, skin: 'gold' },
+        ),
+      );
 
     // 出撃
     const sortie = new Button(this, W / 2, 760, t('出撃'), () => this.goSortie(), {

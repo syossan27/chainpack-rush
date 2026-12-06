@@ -5,6 +5,7 @@
 // the main game's board, chain or save.
 import { RARITY } from '../config/balance';
 import { getItemDef } from '../data/items';
+import { itemBonus } from './bonus';
 import { shapeOf, shapeOffsets, shapePower } from './shapes';
 import type { Element, ItemInstance } from './types';
 
@@ -55,10 +56,12 @@ export function emptyYakuBoard(w: number, h: number): YakuBoard {
   return { w, h, cells: Array<string | null>(w * h).fill(null) };
 }
 
-/** A piece's power before any 役: its attack (or defense) by rarity and size */
+/** A piece's power before any 役: its attack (or defense) by rarity, size and bonus */
 export function basePower(it: ItemInstance): number {
   const d = getItemDef(it.defId);
-  return (d.atk ?? d.defense ?? 0) * RARITY[it.rarity].mult * shapePower(it);
+  return (
+    (d.atk ?? d.defense ?? 0) * RARITY[it.rarity].mult * shapePower(it) * (1 + itemBonus(it) / 100)
+  );
 }
 
 /** The pieces on the board, in firing order (by each piece's first cell) */

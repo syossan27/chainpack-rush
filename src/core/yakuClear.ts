@@ -2,6 +2,8 @@
 // piece completes one (or several at once), the pieces in them fire at the enemy and leave the
 // board, so no one layout is ever "the answer". One placement is one turn; each enemy must fall
 // within a set number of turns, or the run ends. Pure: no Phaser, never in the save.
+import { getItemDef } from '../data/items';
+import { Rng } from './rng';
 import type { ItemInstance } from './types';
 import {
   coverAt,
@@ -39,21 +41,54 @@ export interface YakuClearState {
   bestBurst: number;
   /** Placements and discards so far */
   moves: number;
+  /**
+   * The player's own gear, when the run is played with it: pieces are drawn from here instead of
+   * being made up. A fired piece can be drawn again once the pile runs out
+   */
+  deck: Map<string, ItemInstance> | null;
+  /** The deck pieces still to draw, in order */
+  pile: string[];
 }
 
 export function clearEnemyHp(level: number): number {
   return Math.round(YAKU_CLEAR.hpBase * YAKU_CLEAR.hpGrowth ** (level - 1));
 }
 
+/** The next piece: from the player's deck when there is one (shuffled again when it runs out) */
+function nextPiece(s: YakuClearState): ItemInstance {
+  if (s.deck) {
+    if (s.pile.length === 0) {
+      // Everything not on the board or in the hand comes back
+      const rng = new Rng(s.seed * 31 + s.made + 7);
+      const back = [...s.deck.keys()].filter((u) => !s.items.has(u));
+      s.pile = rng.sample(back, back.length);
+    }
+    const uid = s.pile.pop();
+    s.made++;
+    if (uid) return s.deck.get(uid)!;
+  }
+  return makeYakuPiece(s.seed, s.made++, s.level);
+}
+
 function refill(s: YakuClearState): void {
   while (s.hand.length < YAKU_CLEAR.hand) {
-    const it = makeYakuPiece(s.seed, s.made++, s.level);
+    const it = nextPiece(s);
     s.items.set(it.uid, it);
     s.hand.push(it.uid);
   }
 }
 
-export function newYakuClear(seed: number): YakuClearState {
+/** The gear a run with the player's own pieces can use: attack and defense gear, arrows dropped */
+export function clearDeck(list: readonly ItemInstance[]): ItemInstance[] {
+  return list
+    .filter((i) => {
+      const k = getItemDef(i.defId).kind;
+      return k === 'attack' || k === 'defense';
+    })
+    .map((i) => ({ ...i, exits: [] }));
+}
+
+export function newYakuClear(seed: number, deck?: readonly ItemInstance[]): YakuClearState {
   const s: YakuClearState = {
     seed,
     level: 1,
@@ -66,6 +101,8 @@ export function newYakuClear(seed: number): YakuClearState {
     over: false,
     bestBurst: 0,
     moves: 0,
+    deck: deck && deck.length ? new Map(deck.map((i) => [i.uid, i])) : null,
+    pile: [],
   };
   refill(s);
   return s;

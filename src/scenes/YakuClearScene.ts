@@ -5,10 +5,12 @@ import Phaser from 'phaser';
 import { sfx, sfxChainStep } from '../audio/sfx';
 import { shapeBox, shapeOf } from '../core/shapes';
 import type { ItemInstance } from '../core/types';
-import { YAKU_MULT, type YakuId } from '../core/yaku';
+import { boardUids } from '../core/stack';
+import { YAKU_MULT, basePower, type YakuId } from '../core/yaku';
 import {
   YAKU_CLEAR,
   clearCanPlace,
+  clearDeck,
   clearCover,
   clearDiscard,
   clearEnemyHp,
@@ -23,6 +25,7 @@ import {
 import { getItemDef } from '../data/items';
 import { t } from '../i18n';
 import { hapticLight, hapticMedium, hapticSuccess } from '../platform/haptics';
+import { getSave } from '../platform/store';
 import { ItemIcon } from '../ui/itemIcon';
 import { Bar, Button, fitText, panel, ribbon } from '../ui/kit/widgets';
 import { ShapedIcon } from '../ui/shapedIcon';
@@ -36,9 +39,25 @@ const HAND_Y = 900;
 const HAND_SLOT = 170;
 
 /** The run in play: kept while the app is open */
-let run: YakuClearState | null = null;
+const runs: Record<'pool' | 'own', YakuClearState | null> = { pool: null, own: null };
 /** The furthest enemy reached while the app is open */
-let bestLevel = 1;
+const bestLevels: Record<'pool' | 'own', number> = { pool: 1, own: 1 };
+
+/** How many pieces a run with the player's own gear needs at least (the strongest fill the rest) */
+const OWN_DECK_MIN = 15;
+
+/**
+ * The player's deck: the gear on the board now (with what is stacked under it), filled up with the
+ * strongest of the rest. Read only: the save is never changed
+ */
+function ownDeck(): ItemInstance[] {
+  const save = getSave();
+  const all = clearDeck(save.inventory);
+  const on = new Set(boardUids(save.loadout));
+  const deck = all.filter((i) => on.has(i.uid));
+  const rest = all.filter((i) => !on.has(i.uid)).sort((a, b) => basePower(b) - basePower(a));
+  return deck.concat(rest.slice(0, Math.max(0, OWN_DECK_MIN - deck.length)));
+}
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -58,18 +77,33 @@ export class YakuClearScene extends Phaser.Scene {
   /** The enemy as it was before the move being shown (null: show the run as it is) */
   private shownEnemy: { level: number; hp: number; turns: number } | null = null;
 
+  /** Played with the player's own gear (the board's pieces as the deck) */
+  private own = false;
+
   constructor() {
     super('YakuClear');
   }
 
+  init(data: { own?: boolean }): void {
+    this.own = data.own === true;
+  }
+
+  private fresh(): YakuClearState {
+    return newYakuClear(Date.now() % 100000, this.own ? ownDeck() : undefined);
+  }
+
   create(): void {
     this.cameras.main.setBackgroundColor(COLORS.bg);
-    if (!run || run.over) run = newYakuClear(Date.now() % 100000);
+    const mode = this.own ? 'own' : 'pool';
+    let run = runs[mode];
+    if (!run || run.over) run = runs[mode] = this.fresh();
     this.s = run;
     this.held = null;
     this.busy = false;
     this.shownEnemy = null;
-    this.add.existing(ribbon(this, W / 2, 56, t('試作: 役（消す）')));
+    this.add.existing(
+      ribbon(this, W / 2, 56, this.own ? t('試作: 役（自分の装備）') : t('試作: 役（消す）')),
+    );
 
     panel(this, W / 2, 168, W - 40, 130, 'inset');
     this.enemyText = this.add.text(48, 116, '', textStyle(24));
@@ -233,7 +267,7 @@ export class YakuClearScene extends Phaser.Scene {
     this.bestText.setText(
       t('最大の一撃 {n}  最高 {m}体目', {
         n: this.s.bestBurst,
-        m: Math.max(bestLevel, this.s.level),
+        m: Math.max(bestLevels[this.own ? 'own' : 'pool'], this.s.level),
       }),
     );
     this.note.setText(
@@ -383,7 +417,8 @@ export class YakuClearScene extends Phaser.Scene {
         r.kills > 1 ? 56 : 50,
         0,
       );
-      bestLevel = Math.max(bestLevel, this.s.level);
+      const mode = this.own ? 'own' : 'pool';
+      bestLevels[mode] = Math.max(bestLevels[mode], this.s.level);
     }
     this.render();
     if (r.over) this.gameOver(level ?? this.s.level);
@@ -480,7 +515,7 @@ export class YakuClearScene extends Phaser.Scene {
 
   private restart(): void {
     if (this.busy) return;
-    run = newYakuClear(Date.now() % 100000);
-    this.scene.restart();
+    runs[this.own ? 'own' : 'pool'] = this.fresh();
+    this.scene.restart({ own: this.own });
   }
 }

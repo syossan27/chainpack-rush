@@ -5,6 +5,7 @@ import { basePower, YAKU_MULT } from '../../src/core/yaku';
 import {
   YAKU_CLEAR,
   clearCanPlace,
+  clearDeck,
   clearDiscard,
   clearEnemyHp,
   clearHints,
@@ -123,5 +124,50 @@ describe('役（消す）', () => {
     const top = clearHints(s, 'c')[0]!;
     expect([top.cell, top.hits.map((h) => h.id)]).toEqual([2, ['triple']]);
     expect(clearCanPlace(s)).toBe(true);
+  });
+
+  describe('自分の装備で遊ぶ', () => {
+    const own = [
+      item('s1', 'sword'),
+      item('s2', 'greatsword'),
+      item('s3', 'torch'),
+      item('s4', 'wood_shield'),
+      { ...item('o', 'origin_stone'), exits: ['right'] } as ItemInstance,
+      item('p', 'potion'),
+    ];
+
+    it('攻撃と防御の装備だけを使い、矢印は外す', () => {
+      const withArrow = { ...item('a', 'sword'), exits: ['up'] } as ItemInstance;
+      const deck = clearDeck([...own, withArrow]);
+      expect(deck.map((i) => i.uid)).toEqual(['s1', 's2', 's3', 's4', 'a']);
+      expect(deck.every((i) => i.exits.length === 0)).toBe(true);
+    });
+
+    it('手札は自分の装備から配られ、同じ装備が同時に2つ出ることはない', () => {
+      const s = newYakuClear(5, clearDeck(own));
+      const seen = new Set(s.hand);
+      expect([s.hand.length, seen.size]).toEqual([YAKU_CLEAR.hand, YAKU_CLEAR.hand]);
+      expect(s.hand.every((u) => ['s1', 's2', 's3', 's4'].includes(u))).toBe(true);
+    });
+
+    it('山が尽きたら、盤面にも手札にもない装備が戻ってくる', () => {
+      const s = newYakuClear(5, clearDeck(own));
+      s.turnsLeft = 99;
+      // Throw away pieces until every one has come round again
+      const drawn: string[] = [...s.hand];
+      for (let i = 0; i < 6; i++) {
+        clearDiscard(s, s.hand[0]!);
+        drawn.push(s.hand[s.hand.length - 1]!);
+      }
+      expect(new Set(drawn)).toEqual(new Set(['s1', 's2', 's3', 's4']));
+      expect(drawn.length).toBeGreaterThan(4);
+      expect(new Set(s.hand).size).toBe(YAKU_CLEAR.hand);
+    });
+
+    it('上乗せのある装備は、その分だけ強い', () => {
+      expect(basePower({ ...item('b', 'sword'), bonus: 50 })).toBeCloseTo(
+        basePower(item('a', 'sword')) * 1.5,
+      );
+    });
   });
 });
