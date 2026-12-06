@@ -15,6 +15,7 @@ import { LoadoutScene } from './scenes/LoadoutScene';
 import { ResultScene } from './scenes/ResultScene';
 import { RunScene } from './scenes/RunScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
+import { YakuScene } from './scenes/YakuScene';
 import { COLORS, H, W } from './ui/theme';
 
 // Phaser reuses a scene's previous start data when it is started without any: after
@@ -67,7 +68,16 @@ const game = new Phaser.Game({
   physics: { default: 'arcade' },
   fps: { target: 60 },
   input: { activePointers: 2 },
-  scene: [BootScene, BaseScene, StageSelectScene, LoadoutScene, DummyScene, RunScene, ResultScene],
+  scene: [
+    BootScene,
+    BaseScene,
+    StageSelectScene,
+    LoadoutScene,
+    DummyScene,
+    RunScene,
+    ResultScene,
+    YakuScene,
+  ],
 });
 
 // デバッグ用（ブラウザのコンソールから参照できるように）

@@ -785,4 +785,32 @@ export const UI: Dict = {
     '• El equipo tiene forma. Cuanto más grande, más fuerte golpea (igual suena una sola vez por cadena). El mismo equipo solo se apila si tiene la misma forma.',
   '・◆は呼応。前や次に鳴る装備が条件に合うと強くなります。配置画面では、条件が合った装備の数字に◆が付きます。':
     '• ◆ es una Llamada: el equipo se fortalece si la pieza que suena antes o después cumple la llamada. En el tablero, el equipo con la llamada cumplida muestra ◆ junto a su número.',
+  // Trial 「役」 (debug only)
+  '試作: 役': 'Prueba: Jugadas',
+  三連: 'Trío',
+  三色: 'Tricolor',
+  双子: 'Gemelos',
+  四隅: 'Esquinas',
+  満杯: 'Lleno',
+  '同じ属性が、縦か横に3つ並ぶ': 'Tres del mismo elemento en fila o columna',
+  '違う属性が、縦か横に3つ並ぶ': 'Tres elementos distintos en fila o columna',
+  同じ装備が隣り合う: 'Dos equipos iguales uno junto al otro',
+  '攻撃の装備を、防具ではさむ': 'Una pieza de ataque entre dos de defensa',
+  四隅が同じ属性: 'Las cuatro esquinas del mismo elemento',
+  盤面を全部埋める: 'Llena todas las casillas del tablero',
+  盤面の火力: 'Poder del tablero',
+  役の一覧: 'Lista de jugadas',
+  最初から: 'Empezar de nuevo',
+  '敵 {n}体目  HP {hp}': 'Enemigo {n}  PV {hp}',
+  '置くマスをタップ。手札の枠をタップで外す':
+    'Toca una casilla para colocar. Toca la mano para quitar',
+  '置くマスをタップ（光るマスは役ができる）':
+    'Toca una casilla para colocar (las iluminadas forman una jugada)',
+  '手札の装備をタップして、盤面に置く': 'Toca un equipo de tu mano y ponlo en el tablero',
+  '撃破！': '¡Derrotado!',
+  'あと {n}': 'Faltan {n}',
+  '古い手札が {n}つ あふれた': 'Se perdieron {n} pieza(s) viejas de la mano',
+  '違う種類の役が重なると、掛け算になる': 'Jugadas de distinto tipo en una pieza se multiplican',
+  '盤面と手札を捨てて、1体目からやり直す':
+    'Descarta el tablero y la mano y empieza desde el enemigo 1',
 };

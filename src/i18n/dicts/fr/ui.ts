@@ -791,4 +791,33 @@ export const UI: Dict = {
     "• L'équipement a une forme. Plus elle est grande, plus le coup est fort (il ne sonne qu'une fois par chaîne). Le même équipement ne s'empile qu'avec la même forme.",
   '・◆は呼応。前や次に鳴る装備が条件に合うと強くなります。配置画面では、条件が合った装備の数字に◆が付きます。':
     "• ◆ est un Appel : l'équipement se renforce si la pièce qui sonne avant ou après correspond. Sur le plateau, l'équipement dont l'appel est rempli a un ◆ près de son nombre.",
+  // Trial 「役」 (debug only)
+  '試作: 役': 'Essai : Combinaisons',
+  三連: 'Brelan',
+  三色: 'Tricolore',
+  双子: 'Jumeaux',
+  四隅: 'Coins',
+  満杯: 'Plein',
+  '同じ属性が、縦か横に3つ並ぶ': 'Trois du même élément en ligne ou en colonne',
+  '違う属性が、縦か横に3つ並ぶ': 'Trois éléments différents en ligne ou en colonne',
+  同じ装備が隣り合う: 'Deux équipements identiques côte à côte',
+  '攻撃の装備を、防具ではさむ': "Une pièce d'attaque entre deux pièces de défense",
+  四隅が同じ属性: 'Les quatre coins du même élément',
+  盤面を全部埋める: 'Remplir toutes les cases du plateau',
+  盤面の火力: 'Puissance du plateau',
+  役の一覧: 'Liste des combinaisons',
+  最初から: 'Recommencer',
+  '敵 {n}体目  HP {hp}': 'Ennemi {n}  PV {hp}',
+  '置くマスをタップ。手札の枠をタップで外す':
+    'Touchez une case pour poser. Touchez la main pour retirer',
+  '置くマスをタップ（光るマスは役ができる）':
+    'Touchez une case pour poser (les cases éclairées font une combinaison)',
+  '手札の装備をタップして、盤面に置く':
+    'Touchez un équipement de la main, puis posez-le sur le plateau',
+  '撃破！': 'Vaincu !',
+  'あと {n}': 'Il manque {n}',
+  '古い手札が {n}つ あふれた': '{n} ancienne(s) pièce(s) de la main perdue(s)',
+  '違う種類の役が重なると、掛け算になる':
+    'Des combinaisons de types différents sur une pièce se multiplient',
+  '盤面と手札を捨てて、1体目からやり直す': "Jeter le plateau et la main et repartir de l'ennemi 1",
 };

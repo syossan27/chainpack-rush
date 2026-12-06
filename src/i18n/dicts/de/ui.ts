@@ -785,4 +785,32 @@ export const UI: Dict = {
     '• Ausrüstung hat eine Form. Je größer die Form, desto stärker der Treffer (sie klingt pro Kette trotzdem nur einmal). Gleiche Ausrüstung stapelt sich nur mit gleicher Form.',
   '・◆は呼応。前や次に鳴る装備が条件に合うと強くなります。配置画面では、条件が合った装備の数字に◆が付きます。':
     '• ◆ ist ein Ruf: Ausrüstung wird stärker, wenn das Teil davor oder danach zum Ruf passt. Auf dem Brett bekommt Ausrüstung, deren Ruf erfüllt ist, ein ◆ an der Zahl.',
+  // Trial 「役」 (debug only)
+  '試作: 役': 'Test: Sets',
+  三連: 'Drilling',
+  三色: 'Dreifarbig',
+  双子: 'Zwillinge',
+  四隅: 'Ecken',
+  満杯: 'Voll',
+  '同じ属性が、縦か横に3つ並ぶ': 'Drei eines Elements in einer Reihe oder Spalte',
+  '違う属性が、縦か横に3つ並ぶ': 'Drei verschiedene Elemente in einer Reihe oder Spalte',
+  同じ装備が隣り合う: 'Zwei gleiche Ausrüstungen nebeneinander',
+  '攻撃の装備を、防具ではさむ': 'Ein Angriffsteil zwischen zwei Verteidigungsteilen',
+  四隅が同じ属性: 'Alle vier Ecken mit einem Element',
+  盤面を全部埋める: 'Jedes Feld des Bretts füllen',
+  盤面の火力: 'Brettstärke',
+  役の一覧: 'Set-Liste',
+  最初から: 'Neu starten',
+  '敵 {n}体目  HP {hp}': 'Gegner {n}  HP {hp}',
+  '置くマスをタップ。手札の枠をタップで外す':
+    'Feld antippen zum Ablegen. Hand antippen zum Abnehmen',
+  '置くマスをタップ（光るマスは役ができる）':
+    'Feld antippen zum Ablegen (leuchtende Felder ergeben ein Set)',
+  '手札の装備をタップして、盤面に置く': 'Ausrüstung in der Hand antippen, dann aufs Brett legen',
+  '撃破！': 'Besiegt!',
+  'あと {n}': 'Es fehlen {n}',
+  '古い手札が {n}つ あふれた': '{n} altes Handteil(e) verloren',
+  '違う種類の役が重なると、掛け算になる':
+    'Verschiedene Set-Arten auf einem Teil multiplizieren sich',
+  '盤面と手札を捨てて、1体目からやり直す': 'Brett und Hand verwerfen und bei Gegner 1 neu beginnen',
 };

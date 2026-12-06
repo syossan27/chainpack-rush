@@ -784,4 +784,32 @@ export const UI: Dict = {
     '• Perlengkapan punya bentuk. Makin besar bentuknya, makin kuat serangannya (tetap berbunyi sekali per rantai). Perlengkapan yang sama hanya bisa ditumpuk jika bentuknya sama.',
   '・◆は呼応。前や次に鳴る装備が条件に合うと強くなります。配置画面では、条件が合った装備の数字に◆が付きます。':
     '• ◆ adalah Panggilan: perlengkapan makin kuat jika bagian yang berbunyi sebelum atau sesudahnya cocok. Di layar papan, perlengkapan yang panggilannya terpenuhi diberi ◆ di angkanya.',
+  // Trial 「役」 (debug only)
+  '試作: 役': 'Uji coba: Susunan',
+  三連: 'Tiga Serangkai',
+  三色: 'Tiga Warna',
+  双子: 'Kembar',
+  四隅: 'Empat Sudut',
+  満杯: 'Penuh',
+  '同じ属性が、縦か横に3つ並ぶ': 'Tiga elemen yang sama berjajar mendatar atau menurun',
+  '違う属性が、縦か横に3つ並ぶ': 'Tiga elemen berbeda berjajar mendatar atau menurun',
+  同じ装備が隣り合う: 'Dua perlengkapan yang sama bersebelahan',
+  '攻撃の装備を、防具ではさむ': 'Perlengkapan serang diapit dua perlengkapan bertahan',
+  四隅が同じ属性: 'Keempat sudut berelemen sama',
+  盤面を全部埋める: 'Isi semua petak papan',
+  盤面の火力: 'Kekuatan papan',
+  役の一覧: 'Daftar susunan',
+  最初から: 'Mulai dari awal',
+  '敵 {n}体目  HP {hp}': 'Musuh {n}  HP {hp}',
+  '置くマスをタップ。手札の枠をタップで外す':
+    'Ketuk petak untuk menaruh. Ketuk tangan untuk melepas',
+  '置くマスをタップ（光るマスは役ができる）':
+    'Ketuk petak untuk menaruh (petak menyala membuat susunan)',
+  '手札の装備をタップして、盤面に置く': 'Ketuk perlengkapan di tangan, lalu taruh di papan',
+  '撃破！': 'Kalah!',
+  'あと {n}': 'Kurang {n}',
+  '古い手札が {n}つ あふれた': '{n} perlengkapan lama di tangan terbuang',
+  '違う種類の役が重なると、掛け算になる':
+    'Jenis susunan berbeda pada satu perlengkapan saling mengalikan',
+  '盤面と手札を捨てて、1体目からやり直す': 'Buang papan dan tangan, lalu mulai dari musuh 1',
 };

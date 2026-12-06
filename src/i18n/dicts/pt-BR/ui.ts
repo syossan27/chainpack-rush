@@ -784,4 +784,31 @@ export const UI: Dict = {
     '• O equipamento tem forma. Quanto maior, mais forte o golpe (ainda soa uma vez por corrente). O mesmo equipamento só empilha com a mesma forma.',
   '・◆は呼応。前や次に鳴る装備が条件に合うと強くなります。配置画面では、条件が合った装備の数字に◆が付きます。':
     '• ◆ é um Chamado: o equipamento fica mais forte quando a peça que soa antes ou depois atende ao chamado. Na tela do tabuleiro, o equipamento com o chamado cumprido mostra ◆ no número.',
+  // Trial 「役」 (debug only)
+  '試作: 役': 'Teste: Jogadas',
+  三連: 'Trinca',
+  三色: 'Tricolor',
+  双子: 'Gêmeos',
+  四隅: 'Cantos',
+  満杯: 'Cheio',
+  '同じ属性が、縦か横に3つ並ぶ': 'Três do mesmo elemento em linha ou coluna',
+  '違う属性が、縦か横に3つ並ぶ': 'Três elementos diferentes em linha ou coluna',
+  同じ装備が隣り合う: 'Dois equipamentos iguais lado a lado',
+  '攻撃の装備を、防具ではさむ': 'Uma peça de ataque entre duas de defesa',
+  四隅が同じ属性: 'Os quatro cantos do mesmo elemento',
+  盤面を全部埋める: 'Preencha todas as casas do tabuleiro',
+  盤面の火力: 'Poder do tabuleiro',
+  役の一覧: 'Lista de jogadas',
+  最初から: 'Recomeçar',
+  '敵 {n}体目  HP {hp}': 'Inimigo {n}  HP {hp}',
+  '置くマスをタップ。手札の枠をタップで外す':
+    'Toque numa casa para colocar. Toque na mão para tirar',
+  '置くマスをタップ（光るマスは役ができる）':
+    'Toque numa casa para colocar (casas acesas formam uma jogada)',
+  '手札の装備をタップして、盤面に置く': 'Toque num equipamento da mão e ponha no tabuleiro',
+  '撃破！': 'Derrotado!',
+  'あと {n}': 'Faltam {n}',
+  '古い手札が {n}つ あふれた': '{n} peça(s) antigas da mão se perderam',
+  '違う種類の役が重なると、掛け算になる': 'Jogadas de tipos diferentes numa peça se multiplicam',
+  '盤面と手札を捨てて、1体目からやり直す': 'Descarta o tabuleiro e a mão e recomeça do inimigo 1',
 };
