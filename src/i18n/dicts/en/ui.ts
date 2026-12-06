@@ -821,4 +821,7 @@ export const UI: Dict = {
   ヒント: 'Hint',
   置くマスをタップ: 'Tap a cell to place it',
   今は役にならない: 'No set right now',
+  '{n}種類同時！ ×{m}': '{n} kinds at once! ×{m}',
+  '違う種類の役を同時に作ると、種類の数だけ倍になる':
+    'Complete different kinds of sets at once: the burst is multiplied by the number of kinds',
 };

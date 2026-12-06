@@ -831,4 +831,7 @@ export const UI: Dict = {
   ヒント: 'Pista',
   置くマスをタップ: 'Toca una casilla para colocar',
   今は役にならない: 'Ahora no forma jugada',
+  '{n}種類同時！ ×{m}': '¡{n} tipos a la vez! ×{m}',
+  '違う種類の役を同時に作ると、種類の数だけ倍になる':
+    'Forma jugadas de distinto tipo a la vez: el golpe se multiplica por el número de tipos',
 };

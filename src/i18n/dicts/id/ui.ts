@@ -831,4 +831,7 @@ export const UI: Dict = {
   ヒント: 'Petunjuk',
   置くマスをタップ: 'Ketuk petak untuk menaruh',
   今は役にならない: 'Sekarang belum jadi susunan',
+  '{n}種類同時！ ×{m}': '{n} jenis sekaligus! ×{m}',
+  '違う種類の役を同時に作ると、種類の数だけ倍になる':
+    'Buat susunan berbeda jenis sekaligus: serangan dikalikan jumlah jenisnya',
 };

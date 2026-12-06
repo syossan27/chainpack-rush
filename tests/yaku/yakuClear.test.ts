@@ -99,9 +99,19 @@ describe('役（消す）', () => {
     clearPut(s, 'a', 0);
     clearPut(s, 'c', 2);
     const r = clearPut(s, 'b', 1);
-    // 90 damage: past enemy 1 (1 left), enemy 2 (36) and enemy 3 (43)
-    expect([r.damage, r.kills, s.level]).toEqual([90, 3, 4]);
-    expect(s.hp).toBe(1 - 90 + clearEnemyHp(2) + clearEnemyHp(3) + clearEnemyHp(4));
+    // 三連 and 双子 at once: 90 × 2 = 180, past enemies 1 (1 left), 2, 3, 4 and into 5
+    let left = 1 - 180;
+    let level = 1;
+    while (left <= 0) left += clearEnemyHp(++level);
+    expect([r.combo, r.damage, r.kills, s.level, s.hp]).toEqual([2, 180, level - 1, level, left]);
+    expect(r.kills).toBeGreaterThanOrEqual(3);
+  });
+
+  it('役が1種類だけなら、同時発火の倍率は付かない', () => {
+    const s = runWith([item('a', 'torch'), item('b', 'flame_staff'), item('c', 'torch', 'col2')]);
+    clearPut(s, 'a', 0);
+    clearPut(s, 'b', 1);
+    expect(clearPut(s, 'c', 2).combo).toBe(1);
   });
 
   it('手数が尽きると終わり。捨てるのも1手', () => {

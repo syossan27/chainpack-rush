@@ -310,7 +310,7 @@ export class YakuClearScene extends Phaser.Scene {
           : t('置くマスをタップ')
         : !clearCanPlace(this.s)
           ? t('置ける場所がない。手札を選んで捨てる')
-          : t('手札の装備をタップして、盤面に置く'),
+          : t('違う種類の役を同時に作ると、種類の数だけ倍になる'),
     );
     fitText(this.note, W - 40);
   }
@@ -395,6 +395,15 @@ export class YakuClearScene extends Phaser.Scene {
       shown.set(uid, ic);
     }
     kinds.forEach((id, k) => this.banner(id, k));
+    if (r.combo > 1)
+      this.pop(
+        W / 2,
+        TOP + 330 + kinds.length * 56,
+        t('{n}種類同時！ ×{m}', { n: kinds.length, m: r.combo }),
+        '#ffffff',
+        46,
+        kinds.length * 120,
+      );
     r.fired.forEach((f, i) => {
       this.time.delayedCall(260 + i * step, () => {
         const gh = ghosts.get(f.uid);

@@ -24,6 +24,8 @@ export const YAKU_CLEAR = {
   /** Enemy HP: base × growth^(level − 1) */
   hpBase: 30,
   hpGrowth: 1.2,
+  /** A burst of several kinds of 役 at once: the whole burst × (1 + this × (kinds − 1)) */
+  comboPerKind: 1,
 } as const;
 
 export interface YakuClearState {
@@ -127,6 +129,8 @@ export interface ClearResult {
   hits: YakuHit[];
   /** The pieces that fired, in firing order, with their power */
   fired: { uid: string; power: number; mult: number }[];
+  /** The multiplier for several kinds of 役 at once (1: one kind or none) */
+  combo: number;
   damage: number;
   /** Enemies that fell (damage past one enemy's HP goes on to the next) */
   kills: number;
@@ -138,6 +142,7 @@ const NOTHING: ClearResult = {
   ok: false,
   hits: [],
   fired: [],
+  combo: 1,
   damage: 0,
   kills: 0,
   over: false,
@@ -169,7 +174,13 @@ export function clearPreview(
   s: YakuClearState,
   uid: string,
   cell: number,
-): { hits: YakuHit[]; fired: { uid: string; power: number; mult: number }[]; damage: number } {
+): {
+  hits: YakuHit[];
+  fired: { uid: string; power: number; mult: number }[];
+  /** The multiplier for several kinds of 役 at once (1: one kind or none) */
+  combo: number;
+  damage: number;
+} {
   const board = placePiece(s.board, s.items, uid, cell).board;
   const score = evaluateYaku(board, s.items);
   const out = new Set<string>();
@@ -177,7 +188,14 @@ export function clearPreview(
   const fired = score.order
     .filter((u) => out.has(u))
     .map((u) => ({ uid: u, power: Math.round(score.power.get(u)!), mult: score.mult.get(u)! }));
-  return { hits: score.hits, fired, damage: fired.reduce((x, f) => x + f.power, 0) };
+  const kinds = new Set(score.hits.map((h) => h.id)).size;
+  const combo = 1 + YAKU_CLEAR.comboPerKind * Math.max(0, kinds - 1);
+  return {
+    hits: score.hits,
+    fired,
+    combo,
+    damage: Math.round(fired.reduce((x, f) => x + f.power, 0) * combo),
+  };
 }
 
 /** Put a hand piece on empty cells: the 役 it completes fire and leave the board */

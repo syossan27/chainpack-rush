@@ -839,4 +839,7 @@ export const UI: Dict = {
   ヒント: 'Indice',
   置くマスをタップ: 'Touchez une case pour poser',
   今は役にならない: "Pas de combinaison pour l'instant",
+  '{n}種類同時！ ×{m}': '{n} types à la fois ! ×{m}',
+  '違う種類の役を同時に作ると、種類の数だけ倍になる':
+    'Formez des combinaisons de types différents en même temps : le coup est multiplié par le nombre de types',
 };

@@ -830,4 +830,7 @@ export const UI: Dict = {
   ヒント: 'Tipp',
   置くマスをタップ: 'Feld antippen zum Ablegen',
   今は役にならない: 'Jetzt kein Set',
+  '{n}種類同時！ ×{m}': '{n} Arten zugleich! ×{m}',
+  '違う種類の役を同時に作ると、種類の数だけ倍になる':
+    'Verschiedene Set-Arten zugleich: der Schlag wird mit der Anzahl der Arten multipliziert',
 };

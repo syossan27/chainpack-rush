@@ -829,4 +829,7 @@ export const UI: Dict = {
   ヒント: 'Dica',
   置くマスをタップ: 'Toque numa casa para colocar',
   今は役にならない: 'Agora não forma jogada',
+  '{n}種類同時！ ×{m}': '{n} tipos de uma vez! ×{m}',
+  '違う種類の役を同時に作ると、種類の数だけ倍になる':
+    'Forme jogadas de tipos diferentes de uma vez: o golpe é multiplicado pelo número de tipos',
 };
