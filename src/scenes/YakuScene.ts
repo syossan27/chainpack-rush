@@ -38,7 +38,7 @@ const TOP = 260;
 const HAND_Y = 890;
 const HAND_SLOT = 112;
 
-const YAKU_COLOR: Record<YakuId, number> = {
+export const YAKU_COLOR: Record<YakuId, number> = {
   triple: 0xff7043,
   rainbow: 0x4fc3f7,
   pair: 0xce93d8,
@@ -50,7 +50,7 @@ const YAKU_COLOR: Record<YakuId, number> = {
 /** The run in play: kept while the app is open, so leaving the screen does not lose it */
 let run: YakuRunState | null = null;
 
-function yakuName(id: YakuId): string {
+export function yakuName(id: YakuId): string {
   return id === 'triple'
     ? t('三連')
     : id === 'rainbow'
@@ -64,7 +64,7 @@ function yakuName(id: YakuId): string {
             : t('満杯');
 }
 
-function yakuRule(id: YakuId): string {
+export function yakuRule(id: YakuId): string {
   return id === 'triple'
     ? t('同じ属性が、縦か横に3つ並ぶ')
     : id === 'rainbow'
@@ -79,15 +79,53 @@ function yakuRule(id: YakuId): string {
 }
 
 /** A dot in the piece's element color (defense gear: gray), so 役 can be read at a glance */
-const ELEMENT_COLOR: Record<string, number> = {
+export const ELEMENT_COLOR: Record<string, number> = {
   fire: 0xff6a30,
   ice: 0x8adcff,
   thunder: 0xffe040,
   wind: 0x6ee08a,
 };
-const DEFENSE_COLOR = 0xb0b0c0;
+export const DEFENSE_COLOR = 0xb0b0c0;
 
 const hitKey = (h: YakuHit) => `${h.id}:${h.uids.slice().sort().join(',')}`;
+
+export function showYakuList(scene: Phaser.Scene): void {
+  const root = scene.add.container(0, 0).setDepth(2000);
+  const shade = scene.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive();
+  root.add(shade);
+  root.add(panel(scene, W / 2, H / 2, W - 60, 760, 'panel'));
+  root.add(ribbon(scene, W / 2, H / 2 - 330, t('役の一覧')));
+  const ids = Object.keys(YAKU_MULT) as YakuId[];
+  ids.forEach((id, i) => {
+    const y = H / 2 - 240 + i * 84;
+    root.add(
+      scene.add.text(
+        70,
+        y,
+        `${yakuName(id)}  ×${YAKU_MULT[id]}`,
+        textStyle(28, `#${YAKU_COLOR[id].toString(16).padStart(6, '0')}`),
+      ),
+    );
+    root.add(
+      fitText(scene.add.text(70, y + 38, yakuRule(id), textStyle(22, COLORS.textDim)), W - 140),
+    );
+  });
+  root.add(
+    fitText(
+      scene.add
+        .text(W / 2, H / 2 + 280, t('違う種類の役が重なると、掛け算になる'), textStyle(22))
+        .setOrigin(0.5),
+      W - 120,
+    ),
+  );
+  root.add(
+    new Button(scene, W / 2, H / 2 + 340, t('閉じる'), () => root.destroy(), {
+      width: 240,
+      height: 72,
+      skin: 'gray',
+    }),
+  );
+}
 
 export class YakuScene extends Phaser.Scene {
   private s!: YakuRunState;
@@ -589,41 +627,7 @@ export class YakuScene extends Phaser.Scene {
   // ---- Dialogs ----
 
   private showList(): void {
-    const root = this.add.container(0, 0).setDepth(2000);
-    const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive();
-    root.add(shade);
-    root.add(panel(this, W / 2, H / 2, W - 60, 760, 'panel'));
-    root.add(ribbon(this, W / 2, H / 2 - 330, t('役の一覧')));
-    const ids = Object.keys(YAKU_MULT) as YakuId[];
-    ids.forEach((id, i) => {
-      const y = H / 2 - 240 + i * 84;
-      root.add(
-        this.add.text(
-          70,
-          y,
-          `${yakuName(id)}  ×${YAKU_MULT[id]}`,
-          textStyle(28, `#${YAKU_COLOR[id].toString(16).padStart(6, '0')}`),
-        ),
-      );
-      root.add(
-        fitText(this.add.text(70, y + 38, yakuRule(id), textStyle(22, COLORS.textDim)), W - 140),
-      );
-    });
-    root.add(
-      fitText(
-        this.add
-          .text(W / 2, H / 2 + 280, t('違う種類の役が重なると、掛け算になる'), textStyle(22))
-          .setOrigin(0.5),
-        W - 120,
-      ),
-    );
-    root.add(
-      new Button(this, W / 2, H / 2 + 340, t('閉じる'), () => root.destroy(), {
-        width: 240,
-        height: 72,
-        skin: 'gray',
-      }),
-    );
+    showYakuList(this);
   }
 
   private askRestart(): void {

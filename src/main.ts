@@ -15,6 +15,7 @@ import { LoadoutScene } from './scenes/LoadoutScene';
 import { ResultScene } from './scenes/ResultScene';
 import { RunScene } from './scenes/RunScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
+import { YakuClearScene } from './scenes/YakuClearScene';
 import { YakuScene } from './scenes/YakuScene';
 import { COLORS, H, W } from './ui/theme';
 
@@ -77,6 +78,7 @@ const game = new Phaser.Game({
     RunScene,
     ResultScene,
     YakuScene,
+    YakuClearScene,
   ],
 });
 

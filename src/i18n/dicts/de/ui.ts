@@ -813,4 +813,17 @@ export const UI: Dict = {
   '違う種類の役が重なると、掛け算になる':
     'Verschiedene Set-Arten auf einem Teil multiplizieren sich',
   '盤面と手札を捨てて、1体目からやり直す': 'Brett und Hand verwerfen und bei Gegner 1 neu beginnen',
+  '試作: 役（消す）': 'Test: Sets (räumen)',
+  '捨てる（1手使う）': 'Abwerfen (kostet einen Zug)',
+  '敵 {n}体目  HP {hp} / {max}': 'Gegner {n}  HP {hp} / {max}',
+  'あと {n}手': 'Noch {n} Züge',
+  '最大の一撃 {n}  最高 {m}体目': 'Bester Schlag {n}  Weitester: Gegner {m}',
+  '光るマスに置くと、役ができて発火する': 'Auf ein leuchtendes Feld legen: Set entsteht und feuert',
+  '空いたマスに置く（今は役にならない）': 'Auf ein leeres Feld legen (jetzt kein Set)',
+  '置ける場所がない。手札を選んで捨てる': 'Kein Platz. Handteil wählen und abwerfen',
+  捨てる手札を先に選ぶ: 'Zuerst ein Handteil zum Abwerfen wählen',
+  手数切れ: 'Keine Züge mehr',
+  '{n}体目まで': 'Bis Gegner {n}',
+  '最大の一撃 {n}': 'Bester Schlag {n}',
+  もう1回: 'Noch einmal',
 };

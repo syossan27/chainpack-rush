@@ -619,6 +619,16 @@ export class BaseScene extends Phaser.Scene {
           skin: 'blue',
         }),
       );
+    // The same trial with the clearing rule: a finished 役 fires and leaves the board
+    if (debugMenuAllowed() && save.settings.debug)
+      this.root.add(
+        new Button(this, W / 2, 524, t('試作: 役（消す）'), () => this.scene.start('YakuClear'), {
+          height: 52,
+          fontSize: 20,
+          width: 400,
+          skin: 'gold',
+        }),
+      );
 
     // 出撃
     const sortie = new Button(this, W / 2, 760, t('出撃'), () => this.goSortie(), {

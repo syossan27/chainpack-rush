@@ -820,4 +820,20 @@ export const UI: Dict = {
   '違う種類の役が重なると、掛け算になる':
     'Des combinaisons de types différents sur une pièce se multiplient',
   '盤面と手札を捨てて、1体目からやり直す': "Jeter le plateau et la main et repartir de l'ennemi 1",
+  '試作: 役（消す）': 'Essai : Combinaisons (effacer)',
+  '捨てる（1手使う）': 'Défausser (coûte un tour)',
+  '敵 {n}体目  HP {hp} / {max}': 'Ennemi {n}  PV {hp} / {max}',
+  'あと {n}手': '{n} tours restants',
+  '最大の一撃 {n}  最高 {m}体目': 'Meilleur coup {n}  Plus loin : ennemi {m}',
+  '光るマスに置くと、役ができて発火する':
+    'Posez sur une case éclairée pour former une combinaison et tirer',
+  '空いたマスに置く（今は役にならない）':
+    "Posez sur une case vide (pas de combinaison pour l'instant)",
+  '置ける場所がない。手札を選んで捨てる':
+    'Aucune place. Choisissez une pièce de la main et défaussez-la',
+  捨てる手札を先に選ぶ: "Choisissez d'abord une pièce de la main à défausser",
+  手数切れ: 'Plus de tours',
+  '{n}体目まで': "Jusqu'à l'ennemi {n}",
+  '最大の一撃 {n}': 'Meilleur coup {n}',
+  もう1回: 'Rejouer',
 };

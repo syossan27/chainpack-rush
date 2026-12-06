@@ -811,4 +811,18 @@ export const UI: Dict = {
   '古い手札が {n}つ あふれた': '{n} peça(s) antigas da mão se perderam',
   '違う種類の役が重なると、掛け算になる': 'Jogadas de tipos diferentes numa peça se multiplicam',
   '盤面と手札を捨てて、1体目からやり直す': 'Descarta o tabuleiro e a mão e recomeça do inimigo 1',
+  '試作: 役（消す）': 'Teste: Jogadas (limpar)',
+  '捨てる（1手使う）': 'Descartar (gasta um turno)',
+  '敵 {n}体目  HP {hp} / {max}': 'Inimigo {n}  HP {hp} / {max}',
+  'あと {n}手': 'Restam {n} turnos',
+  '最大の一撃 {n}  最高 {m}体目': 'Maior golpe {n}  Mais longe: inimigo {m}',
+  '光るマスに置くと、役ができて発火する':
+    'Coloque numa casa acesa para formar uma jogada e disparar',
+  '空いたマスに置く（今は役にならない）': 'Coloque numa casa vazia (agora não forma jogada)',
+  '置ける場所がない。手札を選んで捨てる': 'Sem lugar. Escolha uma peça da mão e descarte',
+  捨てる手札を先に選ぶ: 'Escolha primeiro uma peça da mão para descartar',
+  手数切れ: 'Sem turnos',
+  '{n}体目まで': 'Até o inimigo {n}',
+  '最大の一撃 {n}': 'Maior golpe {n}',
+  もう1回: 'Jogar de novo',
 };

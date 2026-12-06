@@ -812,4 +812,19 @@ export const UI: Dict = {
   '違う種類の役が重なると、掛け算になる':
     'Jenis susunan berbeda pada satu perlengkapan saling mengalikan',
   '盤面と手札を捨てて、1体目からやり直す': 'Buang papan dan tangan, lalu mulai dari musuh 1',
+  '試作: 役（消す）': 'Uji coba: Susunan (hapus)',
+  '捨てる（1手使う）': 'Buang (memakai 1 giliran)',
+  '敵 {n}体目  HP {hp} / {max}': 'Musuh {n}  HP {hp} / {max}',
+  'あと {n}手': 'Sisa {n} giliran',
+  '最大の一撃 {n}  最高 {m}体目': 'Serangan terbesar {n}  Terjauh: musuh {m}',
+  '光るマスに置くと、役ができて発火する':
+    'Taruh di petak menyala untuk membuat susunan dan menembak',
+  '空いたマスに置く（今は役にならない）': 'Taruh di petak kosong (sekarang belum jadi susunan)',
+  '置ける場所がない。手札を選んで捨てる':
+    'Tidak ada tempat. Pilih perlengkapan di tangan lalu buang',
+  捨てる手札を先に選ぶ: 'Pilih dulu perlengkapan di tangan untuk dibuang',
+  手数切れ: 'Giliran habis',
+  '{n}体目まで': 'Sampai musuh {n}',
+  '最大の一撃 {n}': 'Serangan terbesar {n}',
+  もう1回: 'Main lagi',
 };
