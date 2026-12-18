@@ -1,0 +1,96 @@
+// Trial 「重ねる」 (2026-12-18, not wired in yet): feed copies of a gear into one of them to make it
+// stronger, up to a set count. Pure rules only: nothing in the game calls this, the save does not
+// know the field, and no power is changed until it is wired in.
+import { getItemDef } from '../data/items';
+import type { ItemInstance } from './types';
+
+export const STACK = {
+  /** The most times one gear can be stacked */
+  max: 5,
+  /** Power added per stack (0.1: +10%) */
+  perStar: 0.1,
+} as const;
+
+/** A gear with its stack count (absent: never stacked) */
+export type Stacked = ItemInstance & { stars?: number };
+
+export function starsOf(it: Stacked): number {
+  return Math.min(STACK.max, Math.max(0, it.stars ?? 0));
+}
+
+/** What a gear's power is multiplied by for its stacks */
+export function stackMult(it: Stacked): number {
+  return 1 + STACK.perStar * starsOf(it);
+}
+
+/** Whether a gear can be stacked at all (consumables and artifacts cannot) */
+export function stackable(it: ItemInstance): boolean {
+  const d = getItemDef(it.defId);
+  return d.kind !== 'consumable' && !d.artifact;
+}
+
+/** Whether `other` can be fed into `base`: the same gear at the same rarity */
+export function sameGear(base: ItemInstance, other: ItemInstance): boolean {
+  return base.uid !== other.uid && base.defId === other.defId && base.rarity === other.rarity;
+}
+
+export type StackBlock = 'missing' | 'kind' | 'max' | 'none';
+
+export interface StackPlan {
+  /** The copies to use, in order */
+  feed: string[];
+  /** The count after using them */
+  stars: number;
+  /** Copies that could be used (whether or not they are needed) */
+  have: number;
+  /** Why nothing can be stacked, when `feed` is empty */
+  block: StackBlock | null;
+}
+
+/**
+ * What stacking a gear would use. `kept` are the gears that must not be used (on a board, in a
+ * consumable slot …); locked gears are never used. A copy that was itself stacked brings its own
+ * count with it; the least stacked, least valuable copies go first. `limit` caps how many copies
+ * are used (1: one tap, one copy)
+ */
+export function stackPlan(
+  inventory: readonly Stacked[],
+  uid: string,
+  kept: ReadonlySet<string>,
+  limit = Infinity,
+): StackPlan {
+  const base = inventory.find((i) => i.uid === uid);
+  const none = (block: StackBlock, have = 0): StackPlan => ({
+    feed: [],
+    stars: base ? starsOf(base) : 0,
+    have,
+    block,
+  });
+  if (!base) return none('missing');
+  if (!stackable(base)) return none('kind');
+  const mates = inventory
+    .filter((i) => sameGear(base, i) && !i.locked && !kept.has(i.uid))
+    .sort(
+      (a, b) =>
+        starsOf(a) - starsOf(b) || (a.bonus ?? 0) - (b.bonus ?? 0) || a.rerollCount - b.rerollCount,
+    );
+  if (starsOf(base) >= STACK.max) return none('max', mates.length);
+  if (mates.length === 0) return none('none');
+  const feed: string[] = [];
+  let stars = starsOf(base);
+  for (const m of mates) {
+    if (stars >= STACK.max || feed.length >= limit) break;
+    feed.push(m.uid);
+    stars = Math.min(STACK.max, stars + 1 + starsOf(m));
+  }
+  return { feed, stars, have: mates.length, block: null };
+}
+
+/** The inventory after a plan: the copies are gone and the gear has its new count */
+export function applyStack(inventory: readonly Stacked[], uid: string, plan: StackPlan): Stacked[] {
+  if (plan.feed.length === 0) return inventory.slice();
+  const used = new Set(plan.feed);
+  return inventory
+    .filter((i) => !used.has(i.uid))
+    .map((i) => (i.uid === uid ? { ...i, stars: plan.stars } : i));
+}
