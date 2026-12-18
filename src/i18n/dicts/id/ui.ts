@@ -812,28 +812,8 @@ export const UI: Dict = {
   '違う種類の役が重なると、掛け算になる':
     'Jenis susunan berbeda pada satu perlengkapan saling mengalikan',
   '盤面と手札を捨てて、1体目からやり直す': 'Buang papan dan tangan, lalu mulai dari musuh 1',
-  '試作: 役（消す）': 'Uji coba: Susunan (hapus)',
-  '捨てる（1手使う）': 'Buang (memakai 1 giliran)',
-  '敵 {n}体目  HP {hp} / {max}': 'Musuh {n}  HP {hp} / {max}',
-  'あと {n}手': 'Sisa {n} giliran',
-  '最大の一撃 {n}  最高 {m}体目': 'Serangan terbesar {n}  Terjauh: musuh {m}',
-  '光るマスに置くと、役ができて発火する':
-    'Taruh di petak menyala untuk membuat susunan dan menembak',
-  '置ける場所がない。手札を選んで捨てる':
-    'Tidak ada tempat. Pilih perlengkapan di tangan lalu buang',
-  捨てる手札を先に選ぶ: 'Pilih dulu perlengkapan di tangan untuk dibuang',
-  手数切れ: 'Giliran habis',
-  '{n}体目まで': 'Sampai musuh {n}',
-  '最大の一撃 {n}': 'Serangan terbesar {n}',
-  もう1回: 'Main lagi',
-  '{n}体まとめて撃破！': '{n} kalah sekaligus!',
-  '試作: 役（自分の装備）': 'Uji coba: Susunan (perlengkapanmu)',
   ヒント: 'Petunjuk',
   置くマスをタップ: 'Ketuk petak untuk menaruh',
-  今は役にならない: 'Sekarang belum jadi susunan',
-  '{n}種類同時！ ×{m}': '{n} jenis sekaligus! ×{m}',
-  '違う種類の役を同時に作ると、種類の数だけ倍になる':
-    'Buat susunan berbeda jenis sekaligus: serangan dikalikan jumlah jenisnya',
   '覚醒 最大': 'Bangkit MAKS',
   '覚醒 0/1': 'Bangkit 0/1',
   これ以上は覚醒できません: 'Tidak bisa dibangkitkan lagi',

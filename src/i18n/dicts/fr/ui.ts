@@ -820,28 +820,8 @@ export const UI: Dict = {
   '違う種類の役が重なると、掛け算になる':
     'Des combinaisons de types différents sur une pièce se multiplient',
   '盤面と手札を捨てて、1体目からやり直す': "Jeter le plateau et la main et repartir de l'ennemi 1",
-  '試作: 役（消す）': 'Essai : Combinaisons (effacer)',
-  '捨てる（1手使う）': 'Défausser (coûte un tour)',
-  '敵 {n}体目  HP {hp} / {max}': 'Ennemi {n}  PV {hp} / {max}',
-  'あと {n}手': '{n} tours restants',
-  '最大の一撃 {n}  最高 {m}体目': 'Meilleur coup {n}  Plus loin : ennemi {m}',
-  '光るマスに置くと、役ができて発火する':
-    'Posez sur une case éclairée pour former une combinaison et tirer',
-  '置ける場所がない。手札を選んで捨てる':
-    'Aucune place. Choisissez une pièce de la main et défaussez-la',
-  捨てる手札を先に選ぶ: "Choisissez d'abord une pièce de la main à défausser",
-  手数切れ: 'Plus de tours',
-  '{n}体目まで': "Jusqu'à l'ennemi {n}",
-  '最大の一撃 {n}': 'Meilleur coup {n}',
-  もう1回: 'Rejouer',
-  '{n}体まとめて撃破！': "{n} vaincus d'un coup !",
-  '試作: 役（自分の装備）': 'Essai : Combinaisons (votre équipement)',
   ヒント: 'Indice',
   置くマスをタップ: 'Touchez une case pour poser',
-  今は役にならない: "Pas de combinaison pour l'instant",
-  '{n}種類同時！ ×{m}': '{n} types à la fois ! ×{m}',
-  '違う種類の役を同時に作ると、種類の数だけ倍になる':
-    'Formez des combinaisons de types différents en même temps : le coup est multiplié par le nombre de types',
   '覚醒 最大': 'Éveil MAX',
   '覚醒 0/1': 'Éveil 0/1',
   これ以上は覚醒できません: "Impossible d'éveiller davantage",
