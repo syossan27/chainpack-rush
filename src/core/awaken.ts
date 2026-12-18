@@ -4,7 +4,7 @@
 import { getItemDef } from '../data/items';
 import type { ItemInstance } from './types';
 
-export const STACK = {
+export const AWAKEN = {
   /** The most times one gear can be stacked */
   max: 5,
   /** Power added per stack (0.1: +10%) */
@@ -12,19 +12,19 @@ export const STACK = {
 } as const;
 
 /** A gear with its stack count (absent: never stacked) */
-export type Stacked = ItemInstance;
+export type Awakened = ItemInstance;
 
-export function starsOf(it: Stacked): number {
-  return Math.min(STACK.max, Math.max(0, it.stars ?? 0));
+export function starsOf(it: Awakened): number {
+  return Math.min(AWAKEN.max, Math.max(0, it.stars ?? 0));
 }
 
 /** What a gear's power is multiplied by for its stacks */
-export function stackMult(it: Stacked): number {
-  return 1 + STACK.perStar * starsOf(it);
+export function awakenMult(it: Awakened): number {
+  return 1 + AWAKEN.perStar * starsOf(it);
 }
 
 /** Whether a gear can be stacked at all: attack and defense gear, artifacts aside */
-export function stackable(it: ItemInstance): boolean {
+export function awakenable(it: ItemInstance): boolean {
   const d = getItemDef(it.defId);
   return (d.kind === 'attack' || d.kind === 'defense') && !d.artifact;
 }
@@ -32,9 +32,9 @@ export function stackable(it: ItemInstance): boolean {
 /** Whether a gear's stack count is one the game could have made */
 export function validStars(it: ItemInstance): boolean {
   if (it.stars === undefined) return true;
-  if (!Number.isInteger(it.stars) || it.stars < 1 || it.stars > STACK.max) return false;
+  if (!Number.isInteger(it.stars) || it.stars < 1 || it.stars > AWAKEN.max) return false;
   try {
-    return stackable(it);
+    return awakenable(it);
   } catch {
     return false;
   }
@@ -45,9 +45,9 @@ export function sameGear(base: ItemInstance, other: ItemInstance): boolean {
   return base.uid !== other.uid && base.defId === other.defId && base.rarity === other.rarity;
 }
 
-export type StackBlock = 'missing' | 'kind' | 'max' | 'none';
+export type AwakenBlock = 'missing' | 'kind' | 'max' | 'none';
 
-export interface StackPlan {
+export interface AwakenPlan {
   /** The copies to use, in order */
   feed: string[];
   /** The count after using them */
@@ -55,7 +55,7 @@ export interface StackPlan {
   /** Copies that could be used (whether or not they are needed) */
   have: number;
   /** Why nothing can be stacked, when `feed` is empty */
-  block: StackBlock | null;
+  block: AwakenBlock | null;
 }
 
 /**
@@ -64,41 +64,45 @@ export interface StackPlan {
  * count with it; the least stacked, least valuable copies go first. `limit` caps how many copies
  * are used (1: one tap, one copy)
  */
-export function stackPlan(
-  inventory: readonly Stacked[],
+export function awakenPlan(
+  inventory: readonly Awakened[],
   uid: string,
   kept: ReadonlySet<string>,
   limit = Infinity,
-): StackPlan {
+): AwakenPlan {
   const base = inventory.find((i) => i.uid === uid);
-  const none = (block: StackBlock, have = 0): StackPlan => ({
+  const none = (block: AwakenBlock, have = 0): AwakenPlan => ({
     feed: [],
     stars: base ? starsOf(base) : 0,
     have,
     block,
   });
   if (!base) return none('missing');
-  if (!stackable(base)) return none('kind');
+  if (!awakenable(base)) return none('kind');
   const mates = inventory
     .filter((i) => sameGear(base, i) && !i.locked && !kept.has(i.uid))
     .sort(
       (a, b) =>
         starsOf(a) - starsOf(b) || (a.bonus ?? 0) - (b.bonus ?? 0) || a.rerollCount - b.rerollCount,
     );
-  if (starsOf(base) >= STACK.max) return none('max', mates.length);
+  if (starsOf(base) >= AWAKEN.max) return none('max', mates.length);
   if (mates.length === 0) return none('none');
   const feed: string[] = [];
   let stars = starsOf(base);
   for (const m of mates) {
-    if (stars >= STACK.max || feed.length >= limit) break;
+    if (stars >= AWAKEN.max || feed.length >= limit) break;
     feed.push(m.uid);
-    stars = Math.min(STACK.max, stars + 1 + starsOf(m));
+    stars = Math.min(AWAKEN.max, stars + 1 + starsOf(m));
   }
   return { feed, stars, have: mates.length, block: null };
 }
 
 /** The inventory after a plan: the copies are gone and the gear has its new count */
-export function applyStack(inventory: readonly Stacked[], uid: string, plan: StackPlan): Stacked[] {
+export function applyAwaken(
+  inventory: readonly Awakened[],
+  uid: string,
+  plan: AwakenPlan,
+): Awakened[] {
   if (plan.feed.length === 0) return inventory.slice();
   const used = new Set(plan.feed);
   return inventory

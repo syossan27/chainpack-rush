@@ -2,7 +2,7 @@
 import { itemBonus } from '../core/bonus';
 import type { Call } from '../core/calls';
 import { shapeCells, shapePower } from '../core/shapes';
-import { stackMult, starsOf } from '../core/stars';
+import { awakenMult, starsOf } from '../core/awaken';
 import Phaser from 'phaser';
 import { AREA, CHAIN, COMBOS, RARITY } from '../config/balance';
 import { simulateChain } from '../core/chain';
@@ -109,7 +109,7 @@ export function describeItem(it: ItemInstance): string[] {
   if (shape) lines.push(shape);
   if (starsOf(it) > 0)
     lines.push(
-      t('覚醒 +{n}（強さ ×{x}）', { n: starsOf(it), x: Math.round(stackMult(it) * 10) / 10 }),
+      t('覚醒 +{n}（強さ ×{x}）', { n: starsOf(it), x: Math.round(awakenMult(it) * 10) / 10 }),
     );
   for (const c of it.calls ?? []) lines.push(`◆ ${t('呼応')}: ${callText(it, c)}`);
   if (def.kind === 'attack') {
@@ -366,7 +366,7 @@ export function showItemDetail(
   if (shapeCells(it) > 1)
     rows.push([t('形'), t('{n}マス（強さ ×{x}）', { n: shapeCells(it), x: fmt(shapePower(it)) })]);
   if (starsOf(it) > 0)
-    rows.push([t('覚醒'), t('+{n}（強さ ×{x}）', { n: starsOf(it), x: fmt(stackMult(it)) })]);
+    rows.push([t('覚醒'), t('+{n}（強さ ×{x}）', { n: starsOf(it), x: fmt(awakenMult(it)) })]);
   if (opts.context !== undefined && def.kind !== 'consumable') {
     const ctx = opts.context;
     if (!ctx) rows.push([t('この配置'), t('どの起点からも届きません')]);

@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import { itemBonus } from '../core/bonus';
 import { shapeBox, shapeOf, shapeOffsets } from '../core/shapes';
-import { starsOf } from '../core/stars';
+import { starsOf } from '../core/awaken';
 import type { Dir, ItemInstance } from '../core/types';
 import { getItemDef } from '../data/items';
 import { ICON_SCALE, ICON_SIZE, iconKey } from '../data/sprites';

@@ -9,7 +9,7 @@ import type { CharmTrigger } from '../data/charms';
 import { TECHNIQUE_MULT } from '../data/techniques';
 import { itemBonus } from './bonus';
 import { shapePower } from './shapes';
-import { stackMult } from './stars';
+import { awakenMult } from './awaken';
 import { boardDamageMult } from './boards';
 import { applyCharmEvent, cellTop, comboWeight, stackTop, type CharmContext } from './charms';
 import { computeDamage, findCombo } from './damage';
@@ -100,7 +100,7 @@ export function estimateRoute(
       riseTo: plan.riseTo,
     });
     let m =
-      (def.kind === 'attack' ? 1 + itemBonus(inst) / 100 : 1) * shapePower(inst) * stackMult(inst);
+      (def.kind === 'attack' ? 1 + itemBonus(inst) / 100 : 1) * shapePower(inst) * awakenMult(inst);
     // 起点石の種類と、重ねの位置
     m *= (s.line?.damage ?? 1) * (s.stackMult ?? 1) * (s.call ?? 1);
     m *= boardDamageMult(boardDef, def.element);

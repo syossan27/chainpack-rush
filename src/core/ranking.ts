@@ -7,7 +7,7 @@ import { CONSUMABLE, MASTERY, PROGRESS, UPGRADES } from '../config/balance';
 import { validBonus } from './bonus';
 import { validCalls } from './calls';
 import { shapeAllowed } from './shapes';
-import { validStars } from './stars';
+import { validStars } from './awaken';
 import { checkRules, currentChallenge } from './challenge';
 import {
   BASE_HERO_STATS,

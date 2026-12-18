@@ -1,8 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { defenseValue } from '../../src/core/chain';
-import { stackAll, stackItem, stackPlanFor, synthPlan } from '../../src/core/economy';
+import {
+  awakenBoard,
+  awakenItem,
+  awakenPlanFor,
+  overflowSellPlan,
+  rerollItem,
+  storageCapacity,
+  synthPlan,
+  synthesize,
+} from '../../src/core/economy';
+import { Rng } from '../../src/core/rng';
 import { createInitialSave, deserializeSave, serializeSave } from '../../src/core/save';
-import { STACK, validStars } from '../../src/core/stars';
+import { AWAKEN, validStars } from '../../src/core/awaken';
 import type { ItemInstance } from '../../src/core/types';
 
 const gear = (uid: string, over: Partial<ItemInstance> = {}): ItemInstance => ({
@@ -29,7 +39,7 @@ function saveWith(list: ItemInstance[], placed = 0) {
 describe('覚醒 in the save', () => {
   it('a gear on the board can be awakened, with copies from the warehouse only', () => {
     const s = saveWith([gear('a'), gear('b'), gear('c'), gear('d')], 2);
-    const plan = stackItem(s, 'a');
+    const plan = awakenItem(s, 'a');
     expect(plan.feed.sort()).toEqual(['c', 'd']);
     expect(s.inventory.map((i) => i.uid)).toEqual(['a', 'b']);
     expect(s.inventory[0]!.stars).toBe(2);
@@ -38,7 +48,7 @@ describe('覚醒 in the save', () => {
 
   it('one copy at a time when asked', () => {
     const s = saveWith([gear('a'), gear('b'), gear('c')]);
-    expect(stackPlanFor(s, 'a', 1).feed).toHaveLength(1);
+    expect(awakenPlanFor(s, 'a', 1).feed).toHaveLength(1);
   });
 
   it('まとめて: the gear on the board shares the spare copies, none used twice', () => {
@@ -46,7 +56,7 @@ describe('覚醒 in the save', () => {
       [gear('a'), gear('b'), gear('c'), gear('d'), gear('e'), gear('x', { defId: 'torch' })],
       2,
     );
-    const res = stackAll(s);
+    const res = awakenBoard(s);
     expect(res.copies).toBe(3);
     expect(s.inventory.map((i) => i.uid).sort()).toEqual(['a', 'b', 'x']);
     const stars = s.inventory.map((i) => i.stars ?? 0).reduce((x, y) => x + y, 0);
@@ -60,8 +70,8 @@ describe('覚醒 in the save', () => {
   });
 
   it('a count the game could not have made is not valid', () => {
-    expect(validStars(gear('a', { stars: STACK.max }))).toBe(true);
-    expect(validStars(gear('a', { stars: STACK.max + 1 }))).toBe(false);
+    expect(validStars(gear('a', { stars: AWAKEN.max }))).toBe(true);
+    expect(validStars(gear('a', { stars: AWAKEN.max + 1 }))).toBe(false);
     expect(validStars(gear('a', { stars: 1.5 }))).toBe(false);
     expect(validStars(gear('a', { defId: 'potion', stars: 1 }))).toBe(false);
   });
@@ -69,12 +79,35 @@ describe('覚醒 in the save', () => {
   it('each count adds its share of power', () => {
     const plain = gear('a', { defId: 'wood_shield' });
     const up = gear('b', { defId: 'wood_shield', stars: 3 });
-    expect(defenseValue(up) / defenseValue(plain)).toBeCloseTo(1 + 3 * STACK.perStar);
+    expect(defenseValue(up) / defenseValue(plain)).toBeCloseTo(1 + 3 * AWAKEN.perStar);
   });
 
-  it('合成 uses the copies that were not awakened first', () => {
+  it('合成 never uses up an awakened gear', () => {
     const s = saveWith([gear('a'), gear('b', { stars: 2 }), gear('c'), gear('d')]);
     s.gold = 1000;
     expect(synthPlan(s, 'a').uids.sort()).toEqual(['a', 'c', 'd']);
+    // Too few plain copies: the awakened one is not taken to fill the three
+    const few = saveWith([gear('a'), gear('b', { stars: 2 }), gear('c')]);
+    few.gold = 1000;
+    expect(synthPlan(few, 'a').reason).not.toBeNull();
+    // An awakened gear cannot be the one merged either
+    expect(synthPlan(s, 'b').reason).not.toBeNull();
+    expect(synthesize(s, 'b', new Rng(1))).toBeNull();
+  });
+
+  it('when the warehouse is over, awakened gear is the last to be offered for sale', () => {
+    const list = Array.from({ length: storageCapacity(createInitialSave()) + 1 }, (_, i) =>
+      gear(`g${i}`, i === 0 ? { stars: 1 } : {}),
+    );
+    const plan = overflowSellPlan(saveWith(list));
+    expect(plan.uids).toHaveLength(1);
+    expect(plan.uids).not.toContain('g0');
+  });
+
+  it('changing the arrows keeps the count', () => {
+    const s = saveWith([gear('a', { stars: 2 })]);
+    s.gold = 1e6;
+    rerollItem(s, 'a', new Rng(3));
+    expect(s.inventory[0]!.stars).toBe(2);
   });
 });

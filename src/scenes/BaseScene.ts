@@ -43,6 +43,7 @@ import { activeSlot, switchSlot } from '../platform/storage';
 import { ItemIcon } from '../ui/itemIcon';
 import { describeItem, showItemDetail, type DetailAction } from '../ui/itemInfo';
 import { awakenAction, awakenAll } from '../ui/awaken';
+import { starsOf } from '../core/awaken';
 import { ChestReveal } from '../ui/chestReveal';
 import { resetTutorials, runTutorial, tutorialOpen, tutorialSeen } from '../ui/tutorial';
 import { showAchievements } from '../ui/achievementToast';
@@ -776,7 +777,18 @@ export class BaseScene extends Phaser.Scene {
                   t('売る'),
                   sell,
                 );
-              // アーティファクトは誤って売らないよう確認する
+              // 覚醒した装備・アーティファクトは誤って売らないよう確認する
+              else if (starsOf(it) > 0)
+                confirmDialog(
+                  this,
+                  t('覚醒した装備を売る'),
+                  t('{item}を{price}Gで売ります', {
+                    item: t(getItemDef(it.defId).name),
+                    price: sellPrice(it),
+                  }),
+                  t('売る'),
+                  sell,
+                );
               else if (getItemDef(it.defId).artifact)
                 confirmDialog(
                   this,
@@ -962,6 +974,8 @@ export class BaseScene extends Phaser.Scene {
           if (d.kind === 'consumable' || d.artifact || i.locked || boardUses.has(i.uid))
             return false;
           if (this.keepAffixes && itemBonus(i) > 0) return false;
+          // Awakened gear is sold only one by one, from its details
+          if (starsOf(i) > 0) return false;
           return RARITY_RANK[i.rarity] <= RARITY_RANK[max];
         });
       const openBulk = (): void => {

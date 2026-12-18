@@ -852,4 +852,6 @@ export const UI: Dict = {
   '覚醒 +{n}（強さ ×{x}）': 'Bangkit +{n} (kekuatan ×{x})',
   '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
     '・Pakai perlengkapan yang sama (jenis dan kelangkaan sama) untuk "membangkitkan"-nya: kekuatan +10% tiap kali, sampai +5. Perlengkapan yang dipakai akan hilang.',
+  覚醒した装備は合成に使えません: 'Perlengkapan yang sudah bangkit tidak bisa dipakai untuk fusi',
+  覚醒した装備を売る: 'Jual perlengkapan yang sudah bangkit',
 };

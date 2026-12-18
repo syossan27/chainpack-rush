@@ -1,5 +1,6 @@
 // 自動プレイ用のボット（プレイヤーの代わりに、盤面・アクセサリー・遺物・消耗品・売却・強化を決める）
 // 人間の遊び方とは違うので、結果は「目安」として読む。
+import { starsOf } from '../src/core/awaken';
 import type { UpgradeId } from '../src/config/balance';
 import { autoBoard, boardScore } from '../src/core/autoBoard';
 import { activeBoardId, switchBoard } from '../src/core/boardSave';
@@ -182,7 +183,10 @@ export function sellJunk(save: SaveData): number {
   for (const [defId, list] of byDef) {
     const kind = getItemDef(defId).kind;
     list.sort(
-      (a, b) => RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] || b.exits.length - a.exits.length,
+      (a, b) =>
+        starsOf(b) - starsOf(a) ||
+        RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] ||
+        b.exits.length - a.exits.length,
     );
     const keep = kind === 'consumable' ? 4 : keepPerDef;
     sell.push(...list.slice(keep).map((i) => i.uid));
@@ -194,7 +198,7 @@ export function sellJunk(save: SaveData): number {
     const eq2 = equippedUids(save);
     const rest = save.inventory
       .filter((i) => !eq2.has(i.uid))
-      .sort((a, b) => RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity]);
+      .sort((a, b) => starsOf(a) - starsOf(b) || RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity]);
     gold += sellItems(
       save,
       rest.slice(0, storageCount(save) - cap).map((i) => i.uid),

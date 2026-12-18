@@ -19,7 +19,7 @@ import { t } from '../i18n';
 import { ENDLESS, REGIONS } from '../data/regions';
 import type { HeroStats, RunResult } from './combat';
 import { otherBoardUse } from './boardSave';
-import { applyStack, stackPlan, stackable, starsOf, type StackPlan } from './stars';
+import { applyAwaken, awakenPlan, awakenable, starsOf, type AwakenPlan } from './awaken';
 import { stackAt } from './stack';
 import { allowsRarity, createItem, lineItemFor, pickDef, rerollExits, rollLoot } from './loot';
 import type { Rng } from './rng';
@@ -193,7 +193,13 @@ export function overflowSellPlan(save: SaveData): { uids: string[]; gold: number
       (i) => !eq.has(i.uid) && !i.locked && !elsewhere.has(i.uid) && !getItemDef(i.defId).artifact,
     )
     .map((i) => ({ i, consumable: getItemDef(i.defId).kind === 'consumable' ? 1 : 0 }))
-    .sort((a, b) => a.consumable - b.consumable || sellPrice(a.i) - sellPrice(b.i))
+    // Awakened gear goes last
+    .sort(
+      (a, b) =>
+        starsOf(a.i) - starsOf(b.i) ||
+        a.consumable - b.consumable ||
+        sellPrice(a.i) - sellPrice(b.i),
+    )
     .slice(0, over)
     .map((x) => x.i);
   return { uids: picks.map((i) => i.uid), gold: picks.reduce((s, i) => s + sellPrice(i), 0) };
@@ -381,6 +387,9 @@ export function synthPlan(save: SaveData, uid: string): SynthPlan {
   if (!toDefId) return none(t('これ以上のレアリティはありません'));
   const eq = equippedUids(save);
   const cost = SYNTH.cost[it.rarity as 'common' | 'rare' | 'epic'];
+  // 合成 makes a new gear: the count would be lost
+  if (starsOf(it) > 0)
+    return { uids: [], have: 0, to, cost, reason: t('覚醒した装備は合成に使えません') };
   if (eq.has(uid) || it.locked)
     return {
       uids: [],
@@ -399,13 +408,12 @@ export function synthPlan(save: SaveData, uid: string): SynthPlan {
         i.defId === it.defId &&
         i.rarity === it.rarity &&
         !i.locked &&
+        // An awakened gear is never used up without being asked for
+        starsOf(i) === 0 &&
         !eq.has(i.uid) &&
         !elsewhere.has(i.uid),
     )
-    .sort(
-      (a, b) =>
-        starsOf(a) - starsOf(b) || (a.bonus ?? 0) - (b.bonus ?? 0) || a.rerollCount - b.rerollCount,
-    );
+    .sort((a, b) => (a.bonus ?? 0) - (b.bonus ?? 0) || a.rerollCount - b.rerollCount);
   const uids = [uid, ...mates.slice(0, SYNTH.count - 1).map((i) => i.uid)];
   const reason =
     uids.length < SYNTH.count
@@ -459,15 +467,15 @@ const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legen
  * it are never ones in use (on this board or another, in a consumable slot) or locked. `limit`
  * caps the copies (1: one at a time)
  */
-export function stackPlanFor(save: SaveData, uid: string, limit = Infinity): StackPlan {
+export function awakenPlanFor(save: SaveData, uid: string, limit = Infinity): AwakenPlan {
   const kept = new Set([...equippedUids(save), ...otherBoardUse(save).keys()]);
-  return stackPlan(save.inventory, uid, kept, limit);
+  return awakenPlan(save.inventory, uid, kept, limit);
 }
 
 /** 重ねる: use the copies (gone for good) and raise the gear's count */
-export function stackItem(save: SaveData, uid: string, limit = Infinity): StackPlan {
-  const plan = stackPlanFor(save, uid, limit);
-  if (plan.feed.length) save.inventory = applyStack(save.inventory, uid, plan);
+export function awakenItem(save: SaveData, uid: string, limit = Infinity): AwakenPlan {
+  const plan = awakenPlanFor(save, uid, limit);
+  if (plan.feed.length) save.inventory = applyAwaken(save.inventory, uid, plan);
   return plan;
 }
 
@@ -475,21 +483,21 @@ export function stackItem(save: SaveData, uid: string, limit = Infinity): StackP
  * まとめて重ねる: every gear on the board in use takes all the spare copies it can, the rarest
  * first. Returns how many gears grew and how many copies were used
  */
-export function stackAllPlan(save: SaveData): { gears: number; copies: number; uids: string[] } {
+export function awakenBoardPlan(save: SaveData): { gears: number; copies: number; uids: string[] } {
   // Planned on a copy of the inventory, so that two placed copies do not count the same spare
   const kept = new Set([...equippedUids(save), ...otherBoardUse(save).keys()]);
   const on = equippedUids(save);
   let inv: ItemInstance[] = save.inventory;
   const targets = inv
-    .filter((i) => on.has(i.uid) && stackable(i))
+    .filter((i) => on.has(i.uid) && awakenable(i))
     .sort((a, b) => RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] || starsOf(b) - starsOf(a));
   let gears = 0;
   let copies = 0;
   const uids: string[] = [];
   for (const it of targets) {
-    const plan = stackPlan(inv, it.uid, kept);
+    const plan = awakenPlan(inv, it.uid, kept);
     if (!plan.feed.length) continue;
-    inv = applyStack(inv, it.uid, plan);
+    inv = applyAwaken(inv, it.uid, plan);
     gears++;
     copies += plan.feed.length;
     uids.push(it.uid);
@@ -497,9 +505,9 @@ export function stackAllPlan(save: SaveData): { gears: number; copies: number; u
   return { gears, copies, uids };
 }
 
-export function stackAll(save: SaveData): { gears: number; copies: number } {
-  const plan = stackAllPlan(save);
-  for (const uid of plan.uids) stackItem(save, uid);
+export function awakenBoard(save: SaveData): { gears: number; copies: number } {
+  const plan = awakenBoardPlan(save);
+  for (const uid of plan.uids) awakenItem(save, uid);
   return { gears: plan.gears, copies: plan.copies };
 }
 

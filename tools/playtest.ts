@@ -14,7 +14,7 @@ import {
   doubleLoot,
   consumeItems,
   endlessUnlocked,
-  stackAll,
+  awakenBoard,
   recordRun,
   sortieBlock,
 } from '../src/core/economy';
@@ -24,7 +24,7 @@ import { runConfig } from '../src/core/runConfig';
 import { Rng } from '../src/core/rng';
 import { createInitialSave, serializeSave } from '../src/core/save';
 import { boardUids } from '../src/core/stack';
-import { stackable, starsOf } from '../src/core/stars';
+import { awakenable, starsOf } from '../src/core/awaken';
 import { ACHIEVEMENTS } from '../src/data/achievements';
 import { getBoard, type BoardId } from '../src/data/boards';
 import { ITEM_DEFS, getItemDef } from '../src/data/items';
@@ -142,14 +142,14 @@ function playBot(p: number): BotResult {
   for (let run = 1; run <= RUNS; run++) {
     // 準備: 売る → 合成 → 強化 → 盤面を組み直す → アクセサリーを付ける
     // 覚醒 comes first: the board's gear takes its spare copies before they are sold or merged
-    if (AWAKEN) awakened += stackAll(save).copies;
+    if (AWAKEN) awakened += awakenBoard(save).copies;
     let goldEarned = sellJunk(save);
     const synth = synthAll(save, rng);
     synthTries += synth.tries;
     synthOk += synth.success;
     const bought = buyUpgrades(save);
     optimizeBoard(save, rng);
-    if (AWAKEN) awakened += stackAll(save).copies;
+    if (AWAKEN) awakened += awakenBoard(save).copies;
     equipBestCharms(save);
     goldEarned += sellJunk(save); // 組み直しで外れた装備が倉庫に戻るので、あふれたらもう一度売る
     const block = sortieBlock(save);
@@ -257,7 +257,7 @@ function playBot(p: number): BotResult {
     });
   }
   const onBoard = new Set(boardUids(save.loadout));
-  const gearOn = save.inventory.filter((i) => onBoard.has(i.uid) && stackable(i));
+  const gearOn = save.inventory.filter((i) => onBoard.has(i.uid) && awakenable(i));
   const stars = gearOn.reduce((a, i) => a + starsOf(i), 0) / Math.max(1, gearOn.length);
   // 熟練: 一番高い属性の Lv と、全属性の Lv の合計、覚えた技の数
   const levels = Object.values(save.mastery.points).map((pt) => masteryLevel(pt ?? 0));

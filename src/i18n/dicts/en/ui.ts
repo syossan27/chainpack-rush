@@ -842,4 +842,6 @@ export const UI: Dict = {
   '覚醒 +{n}（強さ ×{x}）': 'Awaken +{n} (power ×{x})',
   '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
     '・Use a copy of the same gear (same kind and rarity) to "awaken" it: +10% power each time, up to +5. The gear used is gone.',
+  覚醒した装備は合成に使えません: 'Awakened gear cannot be fused',
+  覚醒した装備を売る: 'Sell awakened gear',
 };

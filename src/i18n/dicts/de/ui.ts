@@ -851,4 +851,6 @@ export const UI: Dict = {
   '覚醒 +{n}（強さ ×{x}）': 'Erwecken +{n} (Stärke ×{x})',
   '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
     '・Mit einem gleichen Ausrüstungsteil (gleiche Art und Seltenheit) kannst du eines "erwecken": +10% Stärke pro Mal, bis +5. Die verbrauchte Ausrüstung ist weg.',
+  覚醒した装備は合成に使えません: 'Erweckte Ausrüstung kann nicht verschmolzen werden',
+  覚醒した装備を売る: 'Erweckte Ausrüstung verkaufen',
 };

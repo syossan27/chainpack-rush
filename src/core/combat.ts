@@ -47,7 +47,7 @@ import {
 } from './chain';
 import { itemBonus } from './bonus';
 import { shapePower, topCells } from './shapes';
-import { stackMult } from './stars';
+import { awakenMult } from './awaken';
 import { boardDamageMult } from './boards';
 import {
   applyCharmEvent,
@@ -1003,7 +1003,8 @@ export class Combat {
     const t = this.targetOrder()[0];
     if (!t || this.counterStore <= 0) return;
     const dmg =
-      Math.round(this.counterStore * mult * RARITY[inst.rarity].mult * stackMult(inst) * 100) / 100;
+      Math.round(this.counterStore * mult * RARITY[inst.rarity].mult * awakenMult(inst) * 100) /
+      100;
     this.counterStore = 0;
     this.emit({
       type: 'combo',
@@ -1509,7 +1510,7 @@ export class Combat {
   private gearMult(inst: ItemInstance, t: EnemyState): number {
     const def = getItemDef(inst.defId);
     const bonus = def.kind === 'attack' ? 1 + itemBonus(inst) / 100 : 1;
-    return bonus * shapePower(inst) * stackMult(inst) * (t.def.boss ? (def.bossMult ?? 1) : 1);
+    return bonus * shapePower(inst) * awakenMult(inst) * (t.def.boss ? (def.bossMult ?? 1) : 1);
   }
 
   private resolveTargets(aim: EnemyState, area: Area, pierce: number): EnemyState[] {

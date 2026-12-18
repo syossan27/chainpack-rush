@@ -860,4 +860,6 @@ export const UI: Dict = {
   '覚醒 +{n}（強さ ×{x}）': 'Éveil +{n} (puissance ×{x})',
   '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
     "・Utilisez un exemplaire du même équipement (même type et même rareté) pour l'« éveiller » : +10 % de puissance à chaque fois, jusqu'à +5. L'équipement utilisé disparaît.",
+  覚醒した装備は合成に使えません: 'Un équipement éveillé ne peut pas servir à la fusion',
+  覚醒した装備を売る: 'Vendre un équipement éveillé',
 };
