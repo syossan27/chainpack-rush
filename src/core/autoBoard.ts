@@ -13,6 +13,7 @@ import { defenseValue, neighborCell, simulateChain } from './chain';
 import { chainCycle, estimateRoute } from './estimate';
 import type { Rng } from './rng';
 import { coverCells, portCell, shapeOf, shapeOffsets, shapePower } from './shapes';
+import { stackMult } from './stars';
 import { emptyStackBoard, stackGroup } from './stack';
 import type { ItemInstance, Loadout } from './types';
 
@@ -35,7 +36,7 @@ const byRarity = (a: ItemInstance, b: ItemInstance) =>
 function strength(it: ItemInstance): number {
   const def = getItemDef(it.defId);
   if (def.kind !== 'attack') return 0;
-  return (def.atk ?? 0) * RARITY[it.rarity].mult * (def.hits ?? 1) * shapePower(it);
+  return (def.atk ?? 0) * RARITY[it.rarity].mult * (def.hits ?? 1) * shapePower(it) * stackMult(it);
 }
 
 /** The same gear in piles of up to `depth` (the best first); a lone kind is one pile per item */

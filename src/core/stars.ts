@@ -1,6 +1,6 @@
-// Trial 「重ねる」 (2026-12-18, not wired in yet): feed copies of a gear into one of them to make it
-// stronger, up to a set count. Pure rules only: nothing in the game calls this, the save does not
-// know the field, and no power is changed until it is wired in.
+// 重ねる (2026-12-18): feed copies of a gear into one of them to make it stronger, up to a set
+// count. The rules only: who can be fed into whom, and what a count is worth. The save side
+// (what is in use, what is removed from boards) is in economy.ts.
 import { getItemDef } from '../data/items';
 import type { ItemInstance } from './types';
 
@@ -12,7 +12,7 @@ export const STACK = {
 } as const;
 
 /** A gear with its stack count (absent: never stacked) */
-export type Stacked = ItemInstance & { stars?: number };
+export type Stacked = ItemInstance;
 
 export function starsOf(it: Stacked): number {
   return Math.min(STACK.max, Math.max(0, it.stars ?? 0));
@@ -23,10 +23,21 @@ export function stackMult(it: Stacked): number {
   return 1 + STACK.perStar * starsOf(it);
 }
 
-/** Whether a gear can be stacked at all (consumables and artifacts cannot) */
+/** Whether a gear can be stacked at all: attack and defense gear, artifacts aside */
 export function stackable(it: ItemInstance): boolean {
   const d = getItemDef(it.defId);
-  return d.kind !== 'consumable' && !d.artifact;
+  return (d.kind === 'attack' || d.kind === 'defense') && !d.artifact;
+}
+
+/** Whether a gear's stack count is one the game could have made */
+export function validStars(it: ItemInstance): boolean {
+  if (it.stars === undefined) return true;
+  if (!Number.isInteger(it.stars) || it.stars < 1 || it.stars > STACK.max) return false;
+  try {
+    return stackable(it);
+  } catch {
+    return false;
+  }
 }
 
 /** Whether `other` can be fed into `base`: the same gear at the same rarity */

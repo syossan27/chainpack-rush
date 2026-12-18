@@ -2,6 +2,7 @@
 import { itemBonus } from '../core/bonus';
 import type { Call } from '../core/calls';
 import { shapeCells, shapePower } from '../core/shapes';
+import { stackMult, starsOf } from '../core/stars';
 import Phaser from 'phaser';
 import { AREA, CHAIN, COMBOS, RARITY } from '../config/balance';
 import { simulateChain } from '../core/chain';
@@ -106,6 +107,10 @@ export function describeItem(it: ItemInstance): string[] {
   if (bonus) lines.push(`✦ ${bonus}`);
   const shape = shapeText(it);
   if (shape) lines.push(shape);
+  if (starsOf(it) > 0)
+    lines.push(
+      t('覚醒 +{n}（強さ ×{x}）', { n: starsOf(it), x: Math.round(stackMult(it) * 10) / 10 }),
+    );
   for (const c of it.calls ?? []) lines.push(`◆ ${t('呼応')}: ${callText(it, c)}`);
   if (def.kind === 'attack') {
     lines.push(
@@ -360,6 +365,8 @@ export function showItemDetail(
   for (const c of it.calls ?? []) rows.push([`◆ ${t('呼応')}`, callText(it, c)]);
   if (shapeCells(it) > 1)
     rows.push([t('形'), t('{n}マス（強さ ×{x}）', { n: shapeCells(it), x: fmt(shapePower(it)) })]);
+  if (starsOf(it) > 0)
+    rows.push([t('覚醒'), t('+{n}（強さ ×{x}）', { n: starsOf(it), x: fmt(stackMult(it)) })]);
   if (opts.context !== undefined && def.kind !== 'consumable') {
     const ctx = opts.context;
     if (!ctx) rows.push([t('この配置'), t('どの起点からも届きません')]);
@@ -524,24 +531,30 @@ export function showItemDetail(
     ...(opts.actions ?? []),
     { label: t('閉じる'), skin: 'gray', onTap: () => undefined },
   ];
-  const bw = Math.min(260, (CARD_W - PAD * 2 - (actions.length - 1) * 14) / actions.length);
-  actions.forEach((a, i) => {
-    const total = actions.length * bw + (actions.length - 1) * 14;
-    const bx = W / 2 - total / 2 + bw / 2 + i * (bw + 14);
-    card.add(
-      new Button(
-        scene,
-        bx,
-        y + 38,
-        a.label,
-        () => {
-          close();
-          a.onTap();
-        },
-        { width: bw, height: 76, skin: a.skin, icon: a.icon, disabled: a.disabled, fontSize: 24 },
-      ),
-    );
-  });
+  // More than three buttons go on two rows, so that their labels stay readable
+  const perRow = actions.length > 3 ? Math.ceil(actions.length / 2) : actions.length;
+  const btnRows = Math.ceil(actions.length / perRow);
+  for (let r = 0; r < btnRows; r++) {
+    const row = actions.slice(r * perRow, (r + 1) * perRow);
+    const bw = Math.min(260, (CARD_W - PAD * 2 - (row.length - 1) * 14) / row.length);
+    const total = row.length * bw + (row.length - 1) * 14;
+    row.forEach((a, i) => {
+      card.add(
+        new Button(
+          scene,
+          W / 2 - total / 2 + bw / 2 + i * (bw + 14),
+          y + 38 + r * 88,
+          a.label,
+          () => {
+            close();
+            a.onTap();
+          },
+          { width: bw, height: 76, skin: a.skin, icon: a.icon, disabled: a.disabled, fontSize: 24 },
+        ),
+      );
+    });
+  }
+  y += (btnRows - 1) * 88;
   y += 76 + PAD + 4;
 
   // パネルを中身の高さに合わせ、画面中央へ

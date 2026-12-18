@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { itemBonus } from '../core/bonus';
 import { shapeBox, shapeOf, shapeOffsets } from '../core/shapes';
+import { starsOf } from '../core/stars';
 import type { Dir, ItemInstance } from '../core/types';
 import { getItemDef } from '../data/items';
 import { ICON_SCALE, ICON_SIZE, iconKey } from '../data/sprites';
@@ -80,6 +81,20 @@ export class ItemIcon extends Phaser.GameObjects.Container {
         .image(size / 2 - 12, -size / 2 + 12, iconTex('lock'))
         .setScale(Math.max(1.5, size / 60));
       this.add(lock);
+    }
+    // 覚醒: its count at the top left
+    if (starsOf(item) > 0) {
+      const plus = scene.add
+        .text(-size / 2 + 7, -size / 2 + 4, `+${starsOf(item)}`, {
+          fontFamily: 'sans-serif',
+          fontStyle: 'bold',
+          fontSize: `${Math.max(14, Math.round(size * 0.24))}px`,
+          color: '#8dffb0',
+          stroke: '#0c0a12',
+          strokeThickness: 4,
+        })
+        .setOrigin(0, 0);
+      this.add(plus);
     }
     // An old bonus: a small star at the bottom left
     if (itemBonus(item) > 0) {

@@ -7,6 +7,7 @@ import { RARITY } from '../config/balance';
 import { getItemDef } from '../data/items';
 import { itemBonus } from './bonus';
 import { shapeOf, shapeOffsets, shapePower } from './shapes';
+import { stackMult } from './stars';
 import type { Element, ItemInstance } from './types';
 
 export interface YakuBoard {
@@ -60,7 +61,11 @@ export function emptyYakuBoard(w: number, h: number): YakuBoard {
 export function basePower(it: ItemInstance): number {
   const d = getItemDef(it.defId);
   return (
-    (d.atk ?? d.defense ?? 0) * RARITY[it.rarity].mult * shapePower(it) * (1 + itemBonus(it) / 100)
+    (d.atk ?? d.defense ?? 0) *
+    RARITY[it.rarity].mult *
+    shapePower(it) *
+    stackMult(it) *
+    (1 + itemBonus(it) / 100)
   );
 }
 

@@ -3,6 +3,7 @@ import { ipow } from './rng';
 import { itemBonus } from './bonus';
 import { callMult } from './calls';
 import { footprints, portCell, shapePower } from './shapes';
+import { stackMult } from './stars';
 import { TECHNIQUES } from '../data/techniques';
 import { CHAIN, CHAIN_RULES, RARITY, STACK, type ChainRules } from '../config/balance';
 import { getItemDef } from '../data/items';
@@ -156,7 +157,8 @@ export function defenseValue(inst: ItemInstance): number {
     (getItemDef(inst.defId).defense ?? 0) *
     RARITY[inst.rarity].mult *
     (1 + itemBonus(inst) / 100) *
-    shapePower(inst)
+    shapePower(inst) *
+    stackMult(inst)
   );
 }
 

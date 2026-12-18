@@ -833,4 +833,22 @@ export const UI: Dict = {
   '{n}種類同時！ ×{m}': '{n} Arten zugleich! ×{m}',
   '違う種類の役を同時に作ると、種類の数だけ倍になる':
     'Verschiedene Set-Arten zugleich: der Schlag wird mit der Anzahl der Arten multipliziert',
+  '覚醒 最大': 'Erwecken MAX',
+  '覚醒 0/1': 'Erwecken 0/1',
+  これ以上は覚醒できません: 'Mehr Erwecken geht nicht',
+  同じ装備がありません: 'Kein gleiches Ausrüstungsteil',
+  覚醒: 'Erwecken',
+  '同じ{item}（{rarity}）を{n}つ使います。\n覚醒 +{from} → +{to}（強さ ×{x}）\n使った装備はなくなります':
+    'Verbraucht {n}× {item} ({rarity}).\nErwecken +{from} → +{to} (Stärke ×{x})\nDie verbrauchte Ausrüstung ist weg',
+  覚醒する: 'Erwecken',
+  '覚醒 +{n}': 'Erwecken +{n}',
+  まとめて覚醒: 'Alle erwecken',
+  覚醒できる装備がありません: 'Keine Ausrüstung kann erweckt werden',
+  '今の盤面の装備{g}つを、倉庫の同じ装備{n}つで覚醒させます。\n使った装備はなくなります':
+    '{g} Ausrüstungsteile auf diesem Brett mit {n} gleichen Teilen aus dem Lager erwecken.\nDie verbrauchte Ausrüstung ist weg',
+  '{g}つの装備が覚醒': '{g} Ausrüstungsteile erweckt',
+  '+{n}（強さ ×{x}）': '+{n} (Stärke ×{x})',
+  '覚醒 +{n}（強さ ×{x}）': 'Erwecken +{n} (Stärke ×{x})',
+  '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
+    '・Mit einem gleichen Ausrüstungsteil (gleiche Art und Seltenheit) kannst du eines "erwecken": +10% Stärke pro Mal, bis +5. Die verbrauchte Ausrüstung ist weg.',
 };

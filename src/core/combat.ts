@@ -47,6 +47,7 @@ import {
 } from './chain';
 import { itemBonus } from './bonus';
 import { shapePower, topCells } from './shapes';
+import { stackMult } from './stars';
 import { boardDamageMult } from './boards';
 import {
   applyCharmEvent,
@@ -1001,7 +1002,8 @@ export class Combat {
   private counterRelease(c: ActiveChain, inst: ItemInstance, mult: number, step: number): void {
     const t = this.targetOrder()[0];
     if (!t || this.counterStore <= 0) return;
-    const dmg = Math.round(this.counterStore * mult * RARITY[inst.rarity].mult * 100) / 100;
+    const dmg =
+      Math.round(this.counterStore * mult * RARITY[inst.rarity].mult * stackMult(inst) * 100) / 100;
     this.counterStore = 0;
     this.emit({
       type: 'combo',
@@ -1501,13 +1503,13 @@ export class Combat {
   }
 
   /**
-   * The gear's own damage multiplier: an attack item's bonus, its shape's size, and its boss
-   * multiplier on a boss
+   * The gear's own damage multiplier: an attack item's bonus, its shape's size, its stacks, and
+   * its boss multiplier on a boss
    */
   private gearMult(inst: ItemInstance, t: EnemyState): number {
     const def = getItemDef(inst.defId);
     const bonus = def.kind === 'attack' ? 1 + itemBonus(inst) / 100 : 1;
-    return bonus * shapePower(inst) * (t.def.boss ? (def.bossMult ?? 1) : 1);
+    return bonus * shapePower(inst) * stackMult(inst) * (t.def.boss ? (def.bossMult ?? 1) : 1);
   }
 
   private resolveTargets(aim: EnemyState, area: Area, pierce: number): EnemyState[] {

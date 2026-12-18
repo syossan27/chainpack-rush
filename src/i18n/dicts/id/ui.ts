@@ -834,4 +834,22 @@ export const UI: Dict = {
   '{n}種類同時！ ×{m}': '{n} jenis sekaligus! ×{m}',
   '違う種類の役を同時に作ると、種類の数だけ倍になる':
     'Buat susunan berbeda jenis sekaligus: serangan dikalikan jumlah jenisnya',
+  '覚醒 最大': 'Bangkit MAKS',
+  '覚醒 0/1': 'Bangkit 0/1',
+  これ以上は覚醒できません: 'Tidak bisa dibangkitkan lagi',
+  同じ装備がありません: 'Tidak ada perlengkapan yang sama',
+  覚醒: 'Bangkit',
+  '同じ{item}（{rarity}）を{n}つ使います。\n覚醒 +{from} → +{to}（強さ ×{x}）\n使った装備はなくなります':
+    'Memakai {n} {item} ({rarity}) yang sama.\nBangkit +{from} → +{to} (kekuatan ×{x})\nPerlengkapan yang dipakai akan hilang',
+  覚醒する: 'Bangkitkan',
+  '覚醒 +{n}': 'Bangkit +{n}',
+  まとめて覚醒: 'Bangkitkan semua',
+  覚醒できる装備がありません: 'Tidak ada perlengkapan yang bisa dibangkitkan',
+  '今の盤面の装備{g}つを、倉庫の同じ装備{n}つで覚醒させます。\n使った装備はなくなります':
+    'Bangkitkan {g} perlengkapan di papan ini dengan {n} perlengkapan yang sama dari gudang.\nPerlengkapan yang dipakai akan hilang',
+  '{g}つの装備が覚醒': '{g} perlengkapan bangkit',
+  '+{n}（強さ ×{x}）': '+{n} (kekuatan ×{x})',
+  '覚醒 +{n}（強さ ×{x}）': 'Bangkit +{n} (kekuatan ×{x})',
+  '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
+    '・Pakai perlengkapan yang sama (jenis dan kelangkaan sama) untuk "membangkitkan"-nya: kekuatan +10% tiap kali, sampai +5. Perlengkapan yang dipakai akan hilang.',
 };

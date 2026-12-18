@@ -3,6 +3,7 @@ import { shapeBox, shapeCells, shapeOf } from '../core/shapes';
 import { ShapedIcon } from '../ui/shapedIcon';
 import { runTutorial, type CoachStep } from '../ui/tutorial';
 import Phaser from 'phaser';
+import { awakenAction } from '../ui/awaken';
 import { simulateChain, type ChainPreview } from '../core/chain';
 import { chainCycle, estimateRoute, routeRate } from '../core/estimate';
 import { getTechnique, TECHNIQUES } from '../data/techniques';
@@ -1049,6 +1050,14 @@ export class LoadoutScene extends Phaser.Scene {
         onTap: () => this.selectForPlacing(it),
       });
     }
+    const awaken = awakenAction(
+      this,
+      it,
+      (m) => this.showToastLine(m),
+      () => this.refresh(),
+      () => this.openDetail(it, where),
+    );
+    if (awaken) actions.push(awaken);
     showItemDetail(this, it, {
       actions,
       context: where === 'grid' ? chainContext(save.loadout, items, it.uid) : undefined,

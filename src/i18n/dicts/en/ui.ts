@@ -824,4 +824,22 @@ export const UI: Dict = {
   '{n}種類同時！ ×{m}': '{n} kinds at once! ×{m}',
   '違う種類の役を同時に作ると、種類の数だけ倍になる':
     'Complete different kinds of sets at once: the burst is multiplied by the number of kinds',
+  '覚醒 最大': 'Awaken MAX',
+  '覚醒 0/1': 'Awaken 0/1',
+  これ以上は覚醒できません: 'It cannot be awakened any further',
+  同じ装備がありません: 'No copy of this gear',
+  覚醒: 'Awaken',
+  '同じ{item}（{rarity}）を{n}つ使います。\n覚醒 +{from} → +{to}（強さ ×{x}）\n使った装備はなくなります':
+    'Uses {n} more {item} ({rarity}).\nAwaken +{from} → +{to} (power ×{x})\nThe gear used is gone',
+  覚醒する: 'Awaken',
+  '覚醒 +{n}': 'Awaken +{n}',
+  まとめて覚醒: 'Awaken all',
+  覚醒できる装備がありません: 'No gear can be awakened',
+  '今の盤面の装備{g}つを、倉庫の同じ装備{n}つで覚醒させます。\n使った装備はなくなります':
+    'Awaken {g} gear on this board with {n} copies from the warehouse.\nThe gear used is gone',
+  '{g}つの装備が覚醒': '{g} gear awakened',
+  '+{n}（強さ ×{x}）': '+{n} (power ×{x})',
+  '覚醒 +{n}（強さ ×{x}）': 'Awaken +{n} (power ×{x})',
+  '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
+    '・Use a copy of the same gear (same kind and rarity) to "awaken" it: +10% power each time, up to +5. The gear used is gone.',
 };

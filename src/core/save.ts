@@ -7,6 +7,7 @@ import { allowsRarity, lineItemFor, originRarity } from './loot';
 import { BONUS_MAX, bonusFromAffixes } from './bonus';
 import { isCallShape } from './calls';
 import { isShapeId } from './shapes';
+import { STACK } from './stars';
 import { DEMO_KEY, TUTORIAL_KEYS } from './tutorialKeys';
 import { CONSUMABLE, SIM, UPGRADES, type UpgradeId } from '../config/balance';
 import { STARTER_ITEMS, getItemDef } from '../data/items';
@@ -400,6 +401,11 @@ function validItem(v: unknown): v is ItemInstance {
   if (v.bonus !== undefined && (!isNum(v.bonus) || v.bonus <= 0 || v.bonus > BONUS_MAX))
     return false;
   if (v.shape !== undefined && !isShapeId(v.shape)) return false;
+  if (
+    v.stars !== undefined &&
+    !(Number.isInteger(v.stars) && (v.stars as number) >= 1 && (v.stars as number) <= STACK.max)
+  )
+    return false;
   if (v.calls !== undefined && (!Array.isArray(v.calls) || !v.calls.every(isCallShape)))
     return false;
   try {

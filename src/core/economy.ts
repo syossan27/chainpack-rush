@@ -19,6 +19,7 @@ import { t } from '../i18n';
 import { ENDLESS, REGIONS } from '../data/regions';
 import type { HeroStats, RunResult } from './combat';
 import { otherBoardUse } from './boardSave';
+import { applyStack, stackPlan, stackable, starsOf, type StackPlan } from './stars';
 import { stackAt } from './stack';
 import { allowsRarity, createItem, lineItemFor, pickDef, rerollExits, rollLoot } from './loot';
 import type { Rng } from './rng';
@@ -401,7 +402,10 @@ export function synthPlan(save: SaveData, uid: string): SynthPlan {
         !eq.has(i.uid) &&
         !elsewhere.has(i.uid),
     )
-    .sort((a, b) => (a.bonus ?? 0) - (b.bonus ?? 0) || a.rerollCount - b.rerollCount);
+    .sort(
+      (a, b) =>
+        starsOf(a) - starsOf(b) || (a.bonus ?? 0) - (b.bonus ?? 0) || a.rerollCount - b.rerollCount,
+    );
   const uids = [uid, ...mates.slice(0, SYNTH.count - 1).map((i) => i.uid)];
   const reason =
     uids.length < SYNTH.count
@@ -449,6 +453,55 @@ export function synthesize(save: SaveData, uid: string, rng: Rng): SynthResult |
 }
 
 const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+
+/**
+ * 重ねる: what stacking a gear would use. The gear itself may be on a board; the copies fed into
+ * it are never ones in use (on this board or another, in a consumable slot) or locked. `limit`
+ * caps the copies (1: one at a time)
+ */
+export function stackPlanFor(save: SaveData, uid: string, limit = Infinity): StackPlan {
+  const kept = new Set([...equippedUids(save), ...otherBoardUse(save).keys()]);
+  return stackPlan(save.inventory, uid, kept, limit);
+}
+
+/** 重ねる: use the copies (gone for good) and raise the gear's count */
+export function stackItem(save: SaveData, uid: string, limit = Infinity): StackPlan {
+  const plan = stackPlanFor(save, uid, limit);
+  if (plan.feed.length) save.inventory = applyStack(save.inventory, uid, plan);
+  return plan;
+}
+
+/**
+ * まとめて重ねる: every gear on the board in use takes all the spare copies it can, the rarest
+ * first. Returns how many gears grew and how many copies were used
+ */
+export function stackAllPlan(save: SaveData): { gears: number; copies: number; uids: string[] } {
+  // Planned on a copy of the inventory, so that two placed copies do not count the same spare
+  const kept = new Set([...equippedUids(save), ...otherBoardUse(save).keys()]);
+  const on = equippedUids(save);
+  let inv: ItemInstance[] = save.inventory;
+  const targets = inv
+    .filter((i) => on.has(i.uid) && stackable(i))
+    .sort((a, b) => RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] || starsOf(b) - starsOf(a));
+  let gears = 0;
+  let copies = 0;
+  const uids: string[] = [];
+  for (const it of targets) {
+    const plan = stackPlan(inv, it.uid, kept);
+    if (!plan.feed.length) continue;
+    inv = applyStack(inv, it.uid, plan);
+    gears++;
+    copies += plan.feed.length;
+    uids.push(it.uid);
+  }
+  return { gears, copies, uids };
+}
+
+export function stackAll(save: SaveData): { gears: number; copies: number } {
+  const plan = stackAllPlan(save);
+  for (const uid of plan.uids) stackItem(save, uid);
+  return { gears: plan.gears, copies: plan.copies };
+}
 
 /**
  * 自動売却: 受け取ったばかりの戦利品のうち、設定したレアリティ以下の装備を売る。

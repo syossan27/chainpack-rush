@@ -834,4 +834,22 @@ export const UI: Dict = {
   '{n}種類同時！ ×{m}': '¡{n} tipos a la vez! ×{m}',
   '違う種類の役を同時に作ると、種類の数だけ倍になる':
     'Forma jugadas de distinto tipo a la vez: el golpe se multiplica por el número de tipos',
+  '覚醒 最大': 'Despertar MÁX',
+  '覚醒 0/1': 'Despertar 0/1',
+  これ以上は覚醒できません: 'No se puede despertar más',
+  同じ装備がありません: 'No hay copias de este equipo',
+  覚醒: 'Despertar',
+  '同じ{item}（{rarity}）を{n}つ使います。\n覚醒 +{from} → +{to}（強さ ×{x}）\n使った装備はなくなります':
+    'Usa {n} {item} ({rarity}) iguales.\nDespertar +{from} → +{to} (fuerza ×{x})\nEl equipo usado desaparece',
+  覚醒する: 'Despertar',
+  '覚醒 +{n}': 'Despertar +{n}',
+  まとめて覚醒: 'Despertar todo',
+  覚醒できる装備がありません: 'No hay equipo que despertar',
+  '今の盤面の装備{g}つを、倉庫の同じ装備{n}つで覚醒させます。\n使った装備はなくなります':
+    'Despertar {g} equipos de este tablero con {n} copias del almacén.\nEl equipo usado desaparece',
+  '{g}つの装備が覚醒': '{g} equipos despertados',
+  '+{n}（強さ ×{x}）': '+{n} (fuerza ×{x})',
+  '覚醒 +{n}（強さ ×{x}）': 'Despertar +{n} (fuerza ×{x})',
+  '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
+    '・Usa una copia del mismo equipo (mismo tipo y rareza) para "despertarlo": +10% de fuerza cada vez, hasta +5. El equipo usado desaparece.',
 };

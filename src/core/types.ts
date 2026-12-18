@@ -93,6 +93,8 @@ export interface ItemInstance {
   bonus?: number;
   /** Its shape on the board (core/shapes.ts), rolled when picked up. Absent: one cell */
   shape?: import('./shapes').ShapeId;
+  /** 重ねる: how many copies of it were fed into it (core/stars.ts). Absent: none */
+  stars?: number;
   /** 呼応: its orders on the pieces rung around it (core/calls.ts). Absent: none */
   calls?: import('./calls').Call[];
 }

@@ -14,6 +14,7 @@ import {
   doubleLoot,
   consumeItems,
   endlessUnlocked,
+  stackAll,
   recordRun,
   sortieBlock,
 } from '../src/core/economy';
@@ -23,6 +24,7 @@ import { runConfig } from '../src/core/runConfig';
 import { Rng } from '../src/core/rng';
 import { createInitialSave, serializeSave } from '../src/core/save';
 import { boardUids } from '../src/core/stack';
+import { stackable, starsOf } from '../src/core/stars';
 import { ACHIEVEMENTS } from '../src/data/achievements';
 import { getBoard, type BoardId } from '../src/data/boards';
 import { ITEM_DEFS, getItemDef } from '../src/data/items';
@@ -83,6 +85,8 @@ const SNAP_RUNS = [6, 12, 13, 75, 121, 239, 465];
 /** ADS=1: 広告のご褒美を使う（戦利品2倍は1日3回、再開は毎ラン1回） */
 const ADS = process.env.ADS === '1';
 const RUNS_PER_DAY = Number(process.env.RUNS_PER_DAY ?? 10);
+/** AWAKEN=0: the bots never awaken gear (to see what 覚醒 adds) */
+const AWAKEN = process.env.AWAKEN !== '0';
 
 /** Everything one bot adds to the report (plain data, so a worker process can send it back) */
 interface BotResult {
@@ -105,6 +109,9 @@ interface BotResult {
   endless: number[] | null;
   synthTries: number;
   synthOk: number;
+  /** Copies used for 覚醒, and the mean count of the gear on the last board */
+  awakened: number;
+  stars: number;
   techs: number;
   revives: number;
   doubles: number;
@@ -124,6 +131,7 @@ function playBot(p: number): BotResult {
   let blocked: string | null = null;
   let synthTries = 0;
   let synthOk = 0;
+  let awakened = 0;
   let techTotal = 0;
   let revives = 0;
   let doubles = 0;
@@ -133,12 +141,15 @@ function playBot(p: number): BotResult {
   const got = new Set<string>();
   for (let run = 1; run <= RUNS; run++) {
     // 準備: 売る → 合成 → 強化 → 盤面を組み直す → アクセサリーを付ける
+    // 覚醒 comes first: the board's gear takes its spare copies before they are sold or merged
+    if (AWAKEN) awakened += stackAll(save).copies;
     let goldEarned = sellJunk(save);
     const synth = synthAll(save, rng);
     synthTries += synth.tries;
     synthOk += synth.success;
     const bought = buyUpgrades(save);
     optimizeBoard(save, rng);
+    if (AWAKEN) awakened += stackAll(save).copies;
     equipBestCharms(save);
     goldEarned += sellJunk(save); // 組み直しで外れた装備が倉庫に戻るので、あふれたらもう一度売る
     const block = sortieBlock(save);
@@ -245,6 +256,9 @@ function playBot(p: number): BotResult {
       bought,
     });
   }
+  const onBoard = new Set(boardUids(save.loadout));
+  const gearOn = save.inventory.filter((i) => onBoard.has(i.uid) && stackable(i));
+  const stars = gearOn.reduce((a, i) => a + starsOf(i), 0) / Math.max(1, gearOn.length);
   // 熟練: 一番高い属性の Lv と、全属性の Lv の合計、覚えた技の数
   const levels = Object.values(save.mastery.points).map((pt) => masteryLevel(pt ?? 0));
   const mastery = {
@@ -287,6 +301,8 @@ function playBot(p: number): BotResult {
     endless,
     synthTries,
     synthOk,
+    awakened,
+    stars,
     techs: techTotal,
     revives,
     doubles,
@@ -363,6 +379,8 @@ const endlessLoops: number[] = [];
 let endlessBots = 0;
 let synthTries = 0;
 let synthOk = 0;
+let awakened = 0;
+const starsEnd: number[] = [];
 let techTotal = 0;
 let revives = 0;
 let doubles = 0;
@@ -389,6 +407,8 @@ for (const b of bots) {
   }
   synthTries += b.synthTries;
   synthOk += b.synthOk;
+  awakened += b.awakened;
+  starsEnd.push(b.stars);
   techTotal += b.techs;
   revives += b.revives;
   doubles += b.doubles;
@@ -577,7 +597,7 @@ out();
   const arts = ITEM_DEFS.filter((d) => d.artifact);
   const total = arts.reduce((sum, d) => sum + (dropCount.get(d.id) ?? 0), 0);
   out(
-    `広告のご褒美: ${ADS ? `使う（1日${RUNS_PER_DAY}出撃の想定）。戦利品2倍 ${doubles}回、再開 ${revives}回` : '使わない'}。合成: ${synthTries}回（成功 ${synthOk}回）。必殺技: 1出撃あたり ${(techTotal / Math.max(1, logs.length)).toFixed(2)}回`,
+    `広告のご褒美: ${ADS ? `使う（1日${RUNS_PER_DAY}出撃の想定）。戦利品2倍 ${doubles}回、再開 ${revives}回` : '使わない'}。合成: ${synthTries}回（成功 ${synthOk}回）。覚醒: ${AWAKEN ? `使った装備 1体あたり${(awakened / Math.max(1, bots.length)).toFixed(0)}個、最後の盤面の平均 +${(starsEnd.reduce((a, b) => a + b, 0) / Math.max(1, starsEnd.length)).toFixed(2)}` : '使わない'}。必殺技: 1出撃あたり ${(techTotal / Math.max(1, logs.length)).toFixed(2)}回`,
   );
   out();
   out(

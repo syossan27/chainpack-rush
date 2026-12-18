@@ -42,6 +42,7 @@ import { applySettings, getSave, persist } from '../platform/store';
 import { activeSlot, switchSlot } from '../platform/storage';
 import { ItemIcon } from '../ui/itemIcon';
 import { describeItem, showItemDetail, type DetailAction } from '../ui/itemInfo';
+import { awakenAction, awakenAll } from '../ui/awaken';
 import { ChestReveal } from '../ui/chestReveal';
 import { resetTutorials, runTutorial, tutorialOpen, tutorialSeen } from '../ui/tutorial';
 import { showAchievements } from '../ui/achievementToast';
@@ -192,6 +193,9 @@ const HELP_SECTIONS: { title: string; lines: string[] }[] = [
         '・同じ装備は、同じマスに3つまで重ねられます（深い盤面は4つ）。重ねた装備は下から順に鳴り、上ほど強い（下から×1、×1.5、×2）。矢印の向きは一番上の装備で決まります。',
       ),
       k('・アーティファクトは重ねられませんが、1つで3回鳴ります（深い盤面は4回）。'),
+      k(
+        '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。',
+      ),
       k('・敵を倒しても連鎖は途切れません。連鎖の数もそのまま、次の敵へ続きます。'),
       k(
         '・地域を抜けると、新しい盤面がもらえます。盤面ごとに形や得意なことがちがいます。並べ方とアクセサリーは盤面ごとに覚えていて、配置画面の上の ◀ ▶ で切り替えます。',
@@ -734,6 +738,15 @@ export class BaseScene extends Phaser.Scene {
           ...(getItemDef(it.defId).kind === 'consumable' || getItemDef(it.defId).artifact
             ? []
             : [this.synthAction(it, () => openDetail(it))]),
+          ...[
+            awakenAction(
+              this,
+              it,
+              (m, w) => this.showToast(m, w),
+              () => this.render(),
+              () => openDetail(it),
+            ),
+          ].filter((a) => a !== null),
           {
             label: it.locked
               ? t('ロック中')
@@ -847,13 +860,29 @@ export class BaseScene extends Phaser.Scene {
               rarity: t(RARITY_NAMES[st.autoSell]),
             });
       this.root.add(
-        new Button(this, W / 2, 952, label, () => this.openAutoSell(), {
-          width: W - 120,
+        new Button(this, W / 2 - 166, 952, label, () => this.openAutoSell(), {
+          width: 320,
           height: 64,
-          fontSize: 22,
+          fontSize: 20,
           skin: st.autoSell === 'off' ? 'gray' : 'green',
           icon: 'coin',
         }),
+      );
+      // まとめて覚醒: the gear on the board in use takes the spare copies in the warehouse
+      this.root.add(
+        new Button(
+          this,
+          W / 2 + 166,
+          952,
+          t('まとめて覚醒'),
+          () =>
+            awakenAll(
+              this,
+              (m, w) => this.showToast(m, w),
+              () => this.render(),
+            ),
+          { width: 320, height: 64, fontSize: 22, skin: 'green', icon: 'up' },
+        ),
       );
     }
 

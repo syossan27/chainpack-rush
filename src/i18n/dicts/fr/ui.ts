@@ -842,4 +842,22 @@ export const UI: Dict = {
   '{n}種類同時！ ×{m}': '{n} types à la fois ! ×{m}',
   '違う種類の役を同時に作ると、種類の数だけ倍になる':
     'Formez des combinaisons de types différents en même temps : le coup est multiplié par le nombre de types',
+  '覚醒 最大': 'Éveil MAX',
+  '覚醒 0/1': 'Éveil 0/1',
+  これ以上は覚醒できません: "Impossible d'éveiller davantage",
+  同じ装備がありません: 'Aucun exemplaire identique',
+  覚醒: 'Éveil',
+  '同じ{item}（{rarity}）を{n}つ使います。\n覚醒 +{from} → +{to}（強さ ×{x}）\n使った装備はなくなります':
+    'Utilise {n} {item} ({rarity}) identiques.\nÉveil +{from} → +{to} (puissance ×{x})\nL’équipement utilisé disparaît',
+  覚醒する: 'Éveiller',
+  '覚醒 +{n}': 'Éveil +{n}',
+  まとめて覚醒: 'Tout éveiller',
+  覚醒できる装備がありません: 'Aucun équipement à éveiller',
+  '今の盤面の装備{g}つを、倉庫の同じ装備{n}つで覚醒させます。\n使った装備はなくなります':
+    "Éveiller {g} équipements de ce plateau avec {n} exemplaires de l'entrepôt.\nL'équipement utilisé disparaît",
+  '{g}つの装備が覚醒': '{g} équipements éveillés',
+  '+{n}（強さ ×{x}）': '+{n} (puissance ×{x})',
+  '覚醒 +{n}（強さ ×{x}）': 'Éveil +{n} (puissance ×{x})',
+  '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
+    "・Utilisez un exemplaire du même équipement (même type et même rareté) pour l'« éveiller » : +10 % de puissance à chaque fois, jusqu'à +5. L'équipement utilisé disparaît.",
 };
