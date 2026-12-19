@@ -1,44 +1,41 @@
 // ランキングに送る記録と、その確認（純粋な関数。サーバーの Cloud Functions も同じものを使う）
 //
-// 送るもの: 乱数の種・地域・配置（重ねる盤面）・置いた装備・勇者の強化と★・操作の記録・結果。
-// エンドレスは熟練とアクセサリーも（ランを始めたときの値）。
-// サーバーは装備と強化が正しい範囲かを確かめ、同じランを最初から再生して、結果が一致したときだけ記録する。
-import { CONSUMABLE, MASTERY, PROGRESS, UPGRADES } from '../config/balance';
+// 送るもの: 乱数の種・地域・セット（落ちてくる武器、5つまで）・操作の記録（なぞった道筋など）・結果。
+// エンドレスは勇者の強化とスキルの節も（出撃したときの値）。
+// サーバーは装備と強化が正しい範囲かを確かめ、同じ出撃を最初から再生して、結果が一致したときだけ記録する。
+import { HERO, SIM, UPGRADES } from '../config/balance';
 import { validBonus } from './bonus';
 import { validCalls } from './calls';
 import { shapeAllowed } from './shapes';
 import { validStars } from './awaken';
-import { checkRules, currentChallenge } from './challenge';
-import {
-  BASE_HERO_STATS,
-  type RunConfig,
-  type RunInput,
-  type RunMastery,
-  type RunResult,
-} from './combat';
-import { slotOpen, type CharmInstance, type CharmSlots } from './charms';
-import { isElement } from './mastery';
-import { featureRules, runFeatures } from './runRules';
-import { boardUids, restoreStackBoard } from './stack';
-import { getBoard, isBoardId, type BoardDef } from '../data/boards';
-import { isCharmId } from '../data/charms';
-import { getTechnique } from '../data/techniques';
+import { currentChallenge, itemViolation } from './challenge';
 import { heroFrom } from './economy';
 import { allowsRarity } from './loot';
-import { replayRun, sameResult } from './replay';
-import type { SaveData } from './save';
-import { DIRS, RARITIES, type ItemInstance, type Loadout } from './types';
+import {
+  TRACE,
+  TRACE_REPLAY,
+  replayTrace,
+  traceUsable,
+  type TraceHero,
+  type TraceInput,
+  type TraceRunConfig,
+  type TraceState,
+} from './trace';
+import { DIRS, type ItemInstance } from './types';
+import type { ChallengeRules } from '../data/challenges';
 import { getItemDef } from '../data/items';
+import { ENDLESS, REGIONS } from '../data/regions';
+import { skillFx, validOwned } from '../data/traceSkills';
 import { k, locale, t } from '../i18n';
 import type { RewardBand } from './names';
-import { REGIONS } from '../data/regions';
 
 /**
  * 2 → 3 (2026-11-21): the origin stones became flow stones. 3 → 4 (2026-11-21): the chain
  * multiplier has no cap. 4 → 5 (2026-11-26): bigger boards, gear shapes and 呼応 replace affixes.
+ * 5 → 6 (2026-12-19): the trace battle replaces the automatic one (a set instead of a board).
  * Older records replay differently
  */
-export const SUBMISSION_VERSION = 5;
+export const SUBMISSION_VERSION = 6;
 
 export type RankMode = 'challenge' | 'endless';
 
@@ -48,7 +45,6 @@ export interface HeroBasis {
   atb: number;
   attack: number;
   runTime: number;
-  stars: number;
 }
 
 export interface ScoreSubmission {
@@ -58,16 +54,12 @@ export interface ScoreSubmission {
   season: number;
   seed: number;
   regionId: string;
-  loadout: Loadout;
-  /** 配置と消耗品枠に置いた装備だけ */
-  items: ItemInstance[];
-  consumableSlots: number;
+  /** The set: the weapons that fell, in slot order */
+  set: ItemInstance[];
   hero: HeroBasis | null;
-  /** Endless only (null in a challenge): the hero's mastery when the run began */
-  mastery: RunMastery | null;
-  /** Endless only (null in a challenge): the charm in each edge slot when the run began */
-  charms: CharmSlots | null;
-  inputs: RunInput[];
+  /** Endless only (null in a challenge): the skill web's nodes held when the run began */
+  skills: string[] | null;
+  inputs: TraceInput[];
   /** 端末で出た結果 */
   claim: { totalDamage: number; reachedLoop: number; ticks: number; maxStep: number };
 }
@@ -84,55 +76,64 @@ export function rankScore(mode: RankMode, r: { totalDamage: number; reachedLoop:
   return mode === 'challenge' ? dmg : r.reachedLoop * 1e12 + Math.min(dmg, 1e12 - 1);
 }
 
-/** 端末側: 終わったランから、送る記録を作る */
+/**
+ * The hero of a ranked run, the same on the device and on the server. Ranked runs give no gear or
+ * gold and have no goblin and no consumables; a challenge also has no relics, no upgrades and no
+ * skills (the same for everyone)
+ */
+export function rankedHero(
+  mode: RankMode,
+  hero: HeroBasis | null,
+  skills: readonly string[] | null,
+): TraceHero {
+  const flags = { noLoot: true, noGoblin: true, noItems: true };
+  if (mode === 'challenge' || !hero)
+    return {
+      maxHp: HERO.maxHp,
+      attackMult: 1,
+      runTime: SIM.runDuration,
+      noRelics: true,
+      ...flags,
+    };
+  const h = heroFrom(hero, 0);
+  return {
+    maxHp: h.maxHp,
+    attackMult: h.attackMult,
+    runTime: h.runTime ?? SIM.runDuration,
+    skills: skillFx(skills ?? []),
+    ...flags,
+  };
+}
+
+/** Whether a challenge lets this gear into the set */
+export function allowedInChallenge(it: ItemInstance, rules: ChallengeRules): boolean {
+  return traceUsable(it) && itemViolation(it, rules) === null;
+}
+
+/** 端末側: 終わった出撃から、送る記録を作る */
 export function buildSubmission(
   mode: RankMode,
   season: number,
-  cfg: RunConfig,
-  result: RunResult,
-  save: SaveData,
-  stars: number,
+  cfg: TraceRunConfig,
+  hero: HeroBasis | null,
+  skills: readonly string[] | null,
+  s: TraceState,
 ): ScoreSubmission {
-  // Every item on the board (the stacked ones under the tops too) and in the consumable slots
-  const uids = new Set<string>(boardUids(cfg.loadout));
-  for (const u of cfg.loadout.consumables) uids.add(u);
-  const items = [...uids].map((u) => cfg.items.get(u)).filter((i): i is ItemInstance => !!i);
   return {
     v: SUBMISSION_VERSION,
     mode,
     season,
     seed: cfg.seed,
     regionId: cfg.regionId,
-    // A copy: in endless the run's loadout is the save's, and the result screen uses up and refills
-    // its consumables before the record is sent
-    loadout: JSON.parse(JSON.stringify(cfg.loadout)) as Loadout,
-    items: items.map((i) => ({ ...i, locked: undefined })).map(stripUndefined),
-    consumableSlots: cfg.consumableSlots ?? 0,
-    hero:
-      mode === 'endless'
-        ? {
-            maxHp: save.upgrades.maxHp,
-            atb: save.upgrades.atb,
-            attack: save.upgrades.attack,
-            runTime: save.upgrades.runTime,
-            stars,
-          }
-        : null,
-    // From the run's own config: the save may have grown since (sparks, level ups, charms sold)
-    mastery:
-      mode === 'endless' && cfg.mastery
-        ? { levels: { ...cfg.mastery.levels }, learned: [...cfg.mastery.learned] }
-        : null,
-    charms:
-      mode === 'endless' && cfg.charms
-        ? cfg.charms.map((c) => (c ? { uid: c.uid, defId: c.defId, rarity: c.rarity } : null))
-        : null,
-    inputs: result.inputs ?? [],
+    set: cfg.set.map((i) => stripUndefined({ ...i, locked: undefined })),
+    hero: mode === 'endless' ? hero : null,
+    skills: mode === 'endless' ? [...(skills ?? [])] : null,
+    inputs: s.inputs.slice(),
     claim: {
-      totalDamage: result.stats.totalDamage,
-      reachedLoop: result.reachedLoop,
-      ticks: result.ticks,
-      maxStep: result.stats.maxStep,
+      totalDamage: s.run?.totalDamage ?? 0,
+      reachedLoop: s.run?.loop ?? 1,
+      ticks: s.ticks,
+      maxStep: s.run?.maxTrace ?? 0,
     },
   };
 }
@@ -158,6 +159,7 @@ export function verifySubmission(
   if (!Number.isInteger(sub.seed) || sub.seed < 0) return no('seed');
 
   // 期間と地域
+  let rules: ChallengeRules | null = null;
   if (sub.mode === 'challenge') {
     const ch = currentChallenge(now, challengeStart);
     // 期間の切り替わりの直前に出撃した分は、前の期間として受け付ける（10分まで）
@@ -166,75 +168,68 @@ export function verifySubmission(
     if (!okCh) return no('season');
     if (sub.seed !== okCh.seed || sub.regionId !== okCh.def.regionId) return no('challenge');
     if (sub.hero !== null) return no('hero');
-    if (sub.mastery !== null) return no('mastery');
-    if (sub.charms !== null) return no('charms');
+    if (sub.skills !== null) return no('skills');
+    rules = okCh.def.rules;
   } else if (sub.mode === 'endless') {
     const s = endlessSeason(now);
     if (sub.season !== s && sub.season !== endlessSeason(now - 10 * 60 * 1000)) return no('season');
-    if (sub.regionId !== 'endless') return no('region');
+    if (sub.regionId !== ENDLESS.id) return no('region');
     if (!sub.hero || !validHero(sub.hero)) return no('hero');
-    if (!validMastery(sub.mastery)) return no('mastery');
+    if (!Array.isArray(sub.skills) || !validOwned(sub.skills)) return no('skills');
   } else return no('mode');
 
-  // 装備と配置
-  const items = new Map<string, ItemInstance>();
-  for (const it of sub.items) {
-    if (!validItem(it) || items.has(it.uid)) return no('item');
-    items.set(it.uid, it);
+  // セット: 5つまで、攻撃か防御の装備、種類はそれぞれ1つ
+  if (!Array.isArray(sub.set) || sub.set.length < 1 || sub.set.length > TRACE.slots)
+    return no('set');
+  const kinds = new Set<string>();
+  for (const it of sub.set) {
+    if (!validItem(it) || !traceUsable(it) || kinds.has(it.defId)) return no('item');
+    kinds.add(it.defId);
+    if (rules && !allowedInChallenge(it, rules)) return no('rules');
   }
-  const lo = sub.loadout;
-  const maxSlots =
-    CONSUMABLE.baseSlots + UPGRADES.consumableSlots.effect * UPGRADES.consumableSlots.maxLevel;
-  if (
-    !Number.isInteger(sub.consumableSlots) ||
-    sub.consumableSlots < 0 ||
-    sub.consumableSlots > maxSlots
-  )
-    return no('slots');
-  if (!lo || !Array.isArray(lo.consumables) || lo.consumables.length > sub.consumableSlots)
-    return no('slots');
-  if (!validLoadout(lo, items, sub.consumableSlots)) return no('loadout');
-  if (sub.mode === 'challenge') {
-    // A challenge is played on the standard board
-    if (lo.board !== 'standard') return no('loadout');
-    const ch =
-      currentChallenge(now, challengeStart) ??
-      currentChallenge(now - 10 * 60 * 1000, challengeStart);
-    if (ch && checkRules(lo, items, ch.def.rules).length > 0) return no('rules');
-  } else if (!validCharms(sub.charms, getBoard(lo.board))) return no('charms');
 
   // 再生して、結果が同じか
-  if (!Array.isArray(sub.inputs) || sub.inputs.length > 200) return no('inputs');
-  const hero = sub.hero ? heroFrom(sub.hero, sub.hero.stars) : BASE_HERO_STATS;
-  // The same rules the game uses for this kind of run (the stacked board's chain rule; endless also
-  // brings mastery, charms and relics)
-  const rules = featureRules(runFeatures(sub.mode));
-  const cfg: RunConfig = {
-    seed: sub.seed,
-    regionId: sub.regionId,
-    loadout: lo,
-    items,
-    hero,
-    consumableSlots: sub.consumableSlots,
-    noLoot: true,
-    ...(rules ? { rules } : {}),
-    ...(sub.mode === 'endless' ? { mastery: sub.mastery!, charms: sub.charms!, relics: {} } : {}),
-  };
-  const r = replayRun(cfg, sub.inputs);
-  if (!r) return no('replay');
-  const claimed = {
-    ...r,
-    reachedLoop: sub.claim.reachedLoop,
-    ticks: sub.claim.ticks,
-    stats: { ...r.stats, totalDamage: sub.claim.totalDamage, maxStep: sub.claim.maxStep },
-  };
-  if (!sameResult(claimed, r)) return no('mismatch');
+  if (!Array.isArray(sub.inputs) || sub.inputs.length > TRACE_REPLAY.maxInputs) return no('inputs');
+  if (!sub.inputs.every(validInput)) return no('inputs');
+  const s = replayTrace(
+    {
+      seed: sub.seed,
+      set: sub.set,
+      regionId: sub.regionId,
+      hero: rankedHero(sub.mode, sub.hero, sub.skills),
+    },
+    sub.inputs,
+  );
+  if (!s || !s.run) return no('replay');
+  const r = s.run;
+  const c = sub.claim;
+  if (
+    !c ||
+    c.reachedLoop !== r.loop ||
+    c.ticks !== s.ticks ||
+    c.maxStep !== r.maxTrace ||
+    Math.abs(c.totalDamage - r.totalDamage) > 1e-6 * Math.max(1, r.totalDamage)
+  )
+    return no('mismatch');
   return {
     ok: true,
-    score: rankScore(sub.mode, { totalDamage: r.stats.totalDamage, reachedLoop: r.reachedLoop }),
-    totalDamage: r.stats.totalDamage,
-    reachedLoop: r.reachedLoop,
+    score: rankScore(sub.mode, { totalDamage: r.totalDamage, reachedLoop: r.loop }),
+    totalDamage: r.totalDamage,
+    reachedLoop: r.loop,
   };
+}
+
+function validInput(i: TraceInput): boolean {
+  if (!i || typeof i !== 'object' || !Number.isInteger(i.t) || i.t < 0) return false;
+  if (i.k === 'fire')
+    return (
+      Array.isArray(i.path) &&
+      i.path.length >= 1 &&
+      i.path.length <= TRACE.board.w * TRACE.board.h &&
+      i.path.every((c) => Number.isInteger(c) && c >= 0 && c < TRACE.board.w * TRACE.board.h)
+    );
+  if (i.k === 'relic') return i.id === null || typeof i.id === 'string';
+  return i.k === 'retreat';
 }
 
 function validHero(h: HeroBasis): boolean {
@@ -244,15 +239,8 @@ function validHero(h: HeroBasis): boolean {
     const max = d.maxLevel + (d.perRegionLevels ?? 0) * late;
     return Number.isInteger(v) && v >= 0 && v <= max;
   };
-  const maxStars = REGIONS.length * PROGRESS.starLoops.length;
   return (
-    ok(h.maxHp, 'maxHp') &&
-    ok(h.atb, 'atb') &&
-    ok(h.attack, 'attack') &&
-    ok(h.runTime, 'runTime') &&
-    Number.isInteger(h.stars) &&
-    h.stars >= 0 &&
-    h.stars <= maxStars
+    ok(h.maxHp, 'maxHp') && ok(h.atb, 'atb') && ok(h.attack, 'attack') && ok(h.runTime, 'runTime')
   );
 }
 
@@ -267,55 +255,9 @@ function validItem(it: ItemInstance): boolean {
   if (!allowsRarity(it.defId, it.rarity)) return false;
   if (!Array.isArray(it.exits) || new Set(it.exits).size !== it.exits.length) return false;
   if (!it.exits.every((d) => DIRS.includes(d))) return false;
-  // 出口の数: 消耗品は0、アーティファクトは決まった数、ほかは4つまで（合成で増えることがある）
-  if (def.kind === 'consumable' && it.exits.length !== 0) return false;
+  // 出口の数: アーティファクトは決まった数、ほかは4つまで（合成で増えることがある）
   if (def.artifact && it.exits.length !== def.artifact.exits.length) return false;
   return validBonus(it) && shapeAllowed(it) && validCalls(it) && validStars(it);
-}
-
-/**
- * A stacked board as the game makes it: put back in order by restoreStackBoard, nothing changes
- * (the board exists, its shape and holes, one kind of gear per cell up to the depth, one origin
- * stone, no consumable on the board, each item once)
- */
-function validLoadout(
-  lo: Loadout,
-  items: ReadonlyMap<string, ItemInstance>,
-  consumableSlots: number,
-): boolean {
-  if (!lo || !isBoardId(lo.board)) return false;
-  if (!Array.isArray(lo.cells) || !Array.isArray(lo.under) || !Array.isArray(lo.originOrder))
-    return false;
-  const shape = (l: Loadout) =>
-    JSON.stringify([l.width, l.height, l.cells, l.under, l.originOrder, l.consumables, l.board]);
-  try {
-    return shape(restoreStackBoard(lo, items, consumableSlots, lo.board)) === shape(lo);
-  } catch {
-    return false;
-  }
-}
-
-/** Mastery: known elements at Lv 0–max, known techniques, each once */
-function validMastery(m: RunMastery | null): boolean {
-  if (!m || typeof m !== 'object' || typeof m.levels !== 'object' || m.levels === null)
-    return false;
-  for (const [el, lv] of Object.entries(m.levels))
-    if (!isElement(el) || !Number.isInteger(lv) || lv < 0 || lv > MASTERY.maxLevel) return false;
-  if (!Array.isArray(m.learned) || new Set(m.learned).size !== m.learned.length) return false;
-  return m.learned.every((id) => typeof id === 'string' && !!getTechnique(id));
-}
-
-/** Charms: one slot per column and row of the board, known charms on open slots, each uid once */
-function validCharms(c: CharmSlots | null, board: BoardDef): boolean {
-  const width = board.mask[0]?.length ?? 0;
-  if (!Array.isArray(c) || c.length !== width + board.mask.length) return false;
-  const seen = new Set<string>();
-  return c.every((x: CharmInstance | null, slot) => {
-    if (x === null) return true;
-    if (!x || typeof x.uid !== 'string' || seen.has(x.uid)) return false;
-    seen.add(x.uid);
-    return isCharmId(x.defId) && RARITIES.includes(x.rarity) && slotOpen(slot, board);
-  });
 }
 
 /** Season name in the current language ('challenge-3' → '挑戦 第4回', 'endless-24323' → 'エンドレス 2026年12月') */

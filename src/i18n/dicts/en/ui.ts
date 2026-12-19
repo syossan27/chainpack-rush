@@ -449,48 +449,8 @@ export const UI: Dict = {
     'Defeat enemies to get gear from chests. Tap an item after it opens to see its stats.',
 
   // src/scenes/RunScene.ts
-  '今回だけ、伝説の装備を借りてきたよ！\n装備を集めると、いつかこうなる！':
-    "Just this once, you've borrowed legendary gear! Collect gear and someday you'll be this strong!",
-  '起点（番号の石）から矢印の向きに、\n装備が順番に攻撃するよ。これが「連鎖」！\n長くつながるほど、ダメージが大きくなる':
-    'Starting from an Origin (the numbered stone), items attack in order along the arrows. That\'s a "chain"! The longer the chain, the bigger the damage.',
-  '勇者は自動で進んで戦うよ。\n群れをまとめて倒したり、ボスを倒すと\n時間がのびる！':
-    'Your hero moves and fights automatically. Wipe out a whole pack or defeat a boss to get more time!',
-  '残り時間。ふだんは0になるか、\nHPがなくなると終わり':
-    'Time left. Normally, the run ends when it hits 0 or your HP runs out.',
-  '残り時間。0になるか、HPがなくなると終わり。\n拾った装備は持ち帰れるよ':
-    'Time left. The run ends when it hits 0 or your HP runs out. You keep any gear you pick up.',
-  '止めたいときはここ。撤退もできるよ。\nさあ、伝説の力を見てみよう！':
-    "Tap here to pause. You can also retreat. Now, let's see legendary power in action!",
-  '止めたいときはここ。撤退もできるよ': 'Tap here to pause. You can also retreat.',
   '{n}周目': 'Loop {n}',
-  次の連鎖: 'Next Chain',
-  一時停止中: 'Paused',
-  再開: 'Resume',
-  撤退する: 'Retreat',
-  ここまでの戦利品を持ち帰ります: 'You keep the loot you have so far',
-  '{region}　{loop}周目　×{speed}': '{region}  Loop {loop}  ×{speed}',
-  '{region}　{loop}周目': '{region}  Loop {loop}',
-  '防御 {n}': 'Defense {n}',
-  '連鎖中！': 'Chaining!',
-  '{step}連鎖・{sec}秒': 'Chain {step} · {sec}s',
-  'FPS {fps}  敵 {enemies}  粒 {particles}  数字 {numbers}  seed {seed}':
-    'FPS {fps}  enemies {enemies}  particles {particles}  numbers {numbers}  seed {seed}',
-  '時間 +{sec}': 'Time +{sec}',
-  '時間 上限': 'Time Maxed',
-  '{loop}周目のボス　{name}': 'Loop {loop} Boss  {name}',
-  'NEW RECORD! 最大連鎖': 'NEW RECORD! Max Chain',
-  'NEW RECORD! 最大ダメージ': 'NEW RECORD! Max Damage',
-  無効: 'Blocked',
-  '激昂！': 'Enraged!',
-  'アーティファクト！ {name}': 'Artifact! {name}',
-  '一網打尽！': 'Wipeout!',
   'ボス撃破！': 'Boss Down!',
-  '復活！': 'Revived!',
-  '再開する（HP全回復・+{sec}秒）': 'Revive (full HP, +{sec}s)',
-  '▶ 広告を見て再開（HP全回復・+{sec}秒）': '▶ Watch Ad to Revive (full HP, +{sec}s)',
-  あきらめる: 'Give Up',
-  '1回のランで1回だけ再開できます': 'You can revive once per run',
-
   // src/scenes/StageSelectScene.ts
   地域を選ぶ: 'Choose a Region',
   '出撃！': 'Go!',
@@ -643,13 +603,8 @@ export const UI: Dict = {
   '{el} +{n}（Lv{lv}↑）': '{el} +{n} (Lv{lv}↑)',
   '{el} +{n}（Lv{lv}）': '{el} +{n} (Lv{lv})',
   '熟練 {list}': 'Mastery {list}',
-  '閃いた！ {name}': 'Sparked! {name}',
   レア順: 'By rarity',
   装備ごと: 'By gear',
-  '黄金ゴブリンだ！ 逃げる前に倒せ！': 'A Golden Goblin! Beat it before it runs!',
-  '{name}を貼った！': '{name} placed!',
-  '黄金ゴブリンを倒した！': 'Golden Goblin beaten!',
-  '黄金ゴブリンに逃げられた…': 'The Golden Goblin got away…',
   黄金ゴブリン: 'Golden Goblin',
   'レリックを1つ、盤面のマスへ': 'Put one relic on a board cell',
   いらない: 'Skip',
@@ -673,7 +628,6 @@ export const UI: Dict = {
   'アクセサリー（{n}/{max}）': 'Accessories ({n}/{max})',
   '{route}・コンボ ×{m}': '{route} · Combo ×{m}',
   '{route}・毎秒 約{d}': '{route} · ~{d}/s',
-  'アクセサリー！': 'Accessory!',
   'アクセサリーを手に入れた！': 'Got an accessory!',
   'アクセサリー入れがいっぱいなので {n}個を売りました（+{gold}G）':
     'Accessory case full: sold {n} (+{gold}G)',
@@ -736,8 +690,6 @@ export const UI: Dict = {
     "This is your Storage. Gear and consumables that aren't on your board are kept here.",
   '装備は「配置」で盤面に並べるよ。\n拾った装備もここで置ける。\n「配置」を押してね':
     'You arrange gear on your board under "Loadout". Gear you pick up goes there too. Tap "Loadout"!',
-  '盤面の装備は、起点（番号の石）から\n矢印の向きに順番に攻撃するよ。\nこれが「連鎖」！':
-    'Items on your board attack in order, starting from the Origin (the numbered stone) and following the arrows. That\'s a "chain"!',
   盤面にある限り: 'While on your board',
   '装備中・ロック中・ほかの盤面で使用中・アーティファクトは売りません':
     'Equipped, locked and other-board gear and Artifacts are never sold',
@@ -751,10 +703,6 @@ export const UI: Dict = {
   '今の挑戦用の配置を、ふだんの標準の盤面をもとに組み直します。\n制限に合わない装備は、使える装備に入れ替えます。':
     'Rebuild your Challenge layout from your usual Standard Board.\nGear that breaks the rules is swapped for allowed gear.',
   配置する: 'Edit Layout',
-  挑戦用の配置を組んでください: 'Build your Challenge layout first',
-  配置が制限に合っていません: "Your layout doesn't meet the rules",
-  '勇者の足元のゲージがたまるたびに、\n起点が発火して、連鎖が始まるよ':
-    'Each time the gauge under the hero fills, the Origin fires and a chain begins.',
   '攻撃力 +{v}%': 'Attack +{v}%',
   ボス特効: 'Boss Slayer',
   '防御値 +{v}%': 'Defense +{v}%',

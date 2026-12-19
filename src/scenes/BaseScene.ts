@@ -2798,20 +2798,14 @@ export class BaseScene extends Phaser.Scene {
         by,
         t('挑戦する'),
         () => {
-          if (blocked) {
-            this.showToast(
-              t(placed === 0 ? '挑戦用の配置を組んでください' : '配置が制限に合っていません'),
-              true,
-            );
-            return;
-          }
           session.challenge = {
             period: ch.period,
             seed: ch.seed,
             regionId: def.regionId,
             name: def.name,
           };
-          this.scene.start('Run');
+          // The trace battle picks the set by itself from the gear the rules allow
+          this.scene.start('Trace');
         },
         {
           width: 280,

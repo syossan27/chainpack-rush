@@ -454,48 +454,8 @@ export const UI: Dict = {
     'Kalahkan musuh untuk dapat perlengkapan dari peti. Ketuk item setelah peti terbuka untuk melihat statistiknya.',
 
   // src/scenes/RunScene.ts
-  '今回だけ、伝説の装備を借りてきたよ！\n装備を集めると、いつかこうなる！':
-    'Khusus kali ini, kamu meminjam perlengkapan legendaris! Kumpulkan perlengkapan dan suatu hari kamu akan sekuat ini!',
-  '起点（番号の石）から矢印の向きに、\n装備が順番に攻撃するよ。これが「連鎖」！\n長くつながるほど、ダメージが大きくなる':
-    'Mulai dari Asal (batu bernomor), item menyerang bergiliran mengikuti panah. Itulah "rantai"! Makin panjang rantainya, makin besar damage-nya.',
-  '勇者は自動で進んで戦うよ。\n群れをまとめて倒したり、ボスを倒すと\n時間がのびる！':
-    'Pahlawanmu maju dan bertarung otomatis. Habisi satu kawanan sekaligus atau kalahkan bos untuk menambah waktu!',
-  '残り時間。ふだんは0になるか、\nHPがなくなると終わり':
-    'Sisa waktu. Biasanya ekspedisi berakhir saat waktu habis atau HP-mu habis.',
-  '残り時間。0になるか、HPがなくなると終わり。\n拾った装備は持ち帰れるよ':
-    'Sisa waktu. Ekspedisi berakhir saat waktu habis atau HP-mu habis. Perlengkapan yang kamu pungut boleh dibawa pulang.',
-  '止めたいときはここ。撤退もできるよ。\nさあ、伝説の力を見てみよう！':
-    'Ketuk di sini untuk jeda. Kamu juga bisa mundur. Sekarang, lihat kekuatan legendaris beraksi!',
-  '止めたいときはここ。撤退もできるよ': 'Ketuk di sini untuk jeda. Kamu juga bisa mundur.',
   '{n}周目': 'Putaran {n}',
-  次の連鎖: 'Rantai Berikutnya',
-  一時停止中: 'Dijeda',
-  再開: 'Lanjutkan',
-  撤退する: 'Mundur',
-  ここまでの戦利品を持ち帰ります: 'Jarahan sejauh ini akan kamu bawa pulang',
-  '{region}　{loop}周目　×{speed}': '{region}  Putaran {loop}  ×{speed}',
-  '{region}　{loop}周目': '{region}  Putaran {loop}',
-  '防御 {n}': 'Pertahanan {n}',
-  '連鎖中！': 'Rantai Aktif!',
-  '{step}連鎖・{sec}秒': 'Rantai {step} · {sec} dtk',
-  'FPS {fps}  敵 {enemies}  粒 {particles}  数字 {numbers}  seed {seed}':
-    'FPS {fps}  musuh {enemies}  partikel {particles}  angka {numbers}  seed {seed}',
-  '時間 +{sec}': 'Waktu +{sec}',
-  '時間 上限': 'Waktu Maks',
-  '{loop}周目のボス　{name}': 'Bos Putaran {loop}  {name}',
-  'NEW RECORD! 最大連鎖': 'NEW RECORD! Rantai Maks',
-  'NEW RECORD! 最大ダメージ': 'NEW RECORD! Damage Maks',
-  無効: 'Kebal',
-  '激昂！': 'Mengamuk!',
-  'アーティファクト！ {name}': 'Artefak! {name}',
-  '一網打尽！': 'Sapu Bersih!',
   'ボス撃破！': 'Bos Tumbang!',
-  '復活！': 'Bangkit!',
-  '再開する（HP全回復・+{sec}秒）': 'Bangkit (HP penuh, +{sec} dtk)',
-  '▶ 広告を見て再開（HP全回復・+{sec}秒）': '▶ Tonton Iklan & Bangkit (HP penuh, +{sec} dtk)',
-  あきらめる: 'Menyerah',
-  '1回のランで1回だけ再開できます': 'Kamu bisa bangkit sekali per ekspedisi',
-
   // src/scenes/StageSelectScene.ts
   地域を選ぶ: 'Pilih Wilayah',
   '出撃！': 'Berangkat!',
@@ -648,13 +608,8 @@ export const UI: Dict = {
   '{el} +{n}（Lv{lv}↑）': '{el} +{n} (Lv{lv}↑)',
   '{el} +{n}（Lv{lv}）': '{el} +{n} (Lv{lv})',
   '熟練 {list}': 'Penguasaan {list}',
-  '閃いた！ {name}': 'Dapat ilham! {name}',
   レア順: 'Kelangkaan',
   装備ごと: 'Per item',
-  '黄金ゴブリンだ！ 逃げる前に倒せ！': 'Goblin Emas! Kalahkan sebelum kabur!',
-  '{name}を貼った！': '{name} dipasang!',
-  '黄金ゴブリンを倒した！': 'Goblin Emas dikalahkan!',
-  '黄金ゴブリンに逃げられた…': 'Goblin Emas kabur…',
   黄金ゴブリン: 'Goblin Emas',
   'レリックを1つ、盤面のマスへ': 'Pasang satu relik di petak papan',
   いらない: 'Lewati',
@@ -678,7 +633,6 @@ export const UI: Dict = {
   'アクセサリー（{n}/{max}）': 'Aksesori ({n}/{max})',
   '{route}・コンボ ×{m}': '{route} · Kombo ×{m}',
   '{route}・毎秒 約{d}': '{route} · ~{d}/dtk',
-  'アクセサリー！': 'Aksesori!',
   'アクセサリーを手に入れた！': 'Dapat aksesori!',
   'アクセサリー入れがいっぱいなので {n}個を売りました（+{gold}G）':
     'Kotak aksesori penuh: {n} dijual (+{gold}G)',
@@ -741,8 +695,6 @@ export const UI: Dict = {
     'Ini Gudang. Perlengkapan dan item sekali pakai yang tidak ada di papan disimpan di sini.',
   '装備は「配置」で盤面に並べるよ。\n拾った装備もここで置ける。\n「配置」を押してね':
     'Susun perlengkapan di papanmu lewat "Susun". Perlengkapan yang kamu pungut juga ditaruh di sana. Ketuk "Susun"!',
-  '盤面の装備は、起点（番号の石）から\n矢印の向きに順番に攻撃するよ。\nこれが「連鎖」！':
-    'Item di papanmu menyerang bergiliran, mulai dari Asal (batu bernomor) mengikuti panah. Itulah "rantai"!',
   盤面にある限り: 'Selama ada di papanmu',
   '装備中・ロック中・ほかの盤面で使用中・アーティファクトは売りません':
     'Item yang dipakai, terkunci, ada di papan lain, dan Artefak tidak akan dijual',
@@ -756,10 +708,6 @@ export const UI: Dict = {
   '今の挑戦用の配置を、ふだんの標準の盤面をもとに組み直します。\n制限に合わない装備は、使える装備に入れ替えます。':
     'Susun ulang susunan Tantangan berdasarkan Papan Standar biasamu.\nPerlengkapan yang melanggar aturan diganti dengan perlengkapan yang diizinkan.',
   配置する: 'Atur Susunan',
-  挑戦用の配置を組んでください: 'Susun susunan Tantangan dulu',
-  配置が制限に合っていません: 'Susunanmu tidak memenuhi aturan',
-  '勇者の足元のゲージがたまるたびに、\n起点が発火して、連鎖が始まるよ':
-    'Setiap kali bar di bawah pahlawan penuh, Asal terpicu dan rantai pun dimulai.',
   '攻撃力 +{v}%': 'Serangan +{v}%',
   ボス特効: 'Pembasmi Bos',
   '防御値 +{v}%': 'Pertahanan +{v}%',

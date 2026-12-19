@@ -13,7 +13,6 @@ import { BootScene } from './scenes/BootScene';
 import { DummyScene } from './scenes/DummyScene';
 import { LoadoutScene } from './scenes/LoadoutScene';
 import { ResultScene } from './scenes/ResultScene';
-import { RunScene } from './scenes/RunScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
 import { TraceScene } from './scenes/TraceScene';
 import { COLORS, H, W } from './ui/theme';
@@ -74,7 +73,6 @@ const game = new Phaser.Game({
     StageSelectScene,
     LoadoutScene,
     DummyScene,
-    RunScene,
     ResultScene,
     TraceScene,
   ],

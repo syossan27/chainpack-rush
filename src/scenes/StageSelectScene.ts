@@ -91,11 +91,7 @@ export class StageSelectScene extends Phaser.Scene {
     const blocked = sortieBlock(save);
     const block = blocked === 'noOrigin' ? null : blocked;
     // Shared by the button and the tutorial's action step
-    const sortie = () => {
-      const endless = session.regionId === ENDLESS.id;
-      if (endless && sortieBlock(getSave()) === 'noOrigin') this.scene.start('Loadout');
-      else this.scene.start(endless ? 'Run' : 'Trace');
-    };
+    const sortie = () => this.scene.start('Trace');
     const go = new Button(this, W - 112, H - 80, t('出撃！'), sortie, {
       width: 200,
       height: 100,

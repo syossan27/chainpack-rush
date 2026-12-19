@@ -449,7 +449,9 @@ describe('replay', () => {
     const fire = a.inputs.findIndex((x) => x.k === 'fire');
     const early = a.inputs.map((x, i) => (i === fire + 2 ? { ...x, t: 0 } : x));
     expect(replayTrace(cfg, early)).toBeNull();
-    const bad = a.inputs.map((x, i) => (i === fire && x.k === 'fire' ? { ...x, path: [0, 29] } : x));
+    const bad = a.inputs.map((x, i) =>
+      i === fire && x.k === 'fire' ? { ...x, path: [0, 29] } : x,
+    );
     expect(replayTrace(cfg, bad)).toBeNull();
     // A stronger hero than the one the run was played with gives another run: the inputs stop fitting
     const other = replayTrace({ ...cfg, seed: 78 }, a.inputs);

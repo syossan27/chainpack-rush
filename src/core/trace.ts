@@ -36,7 +36,7 @@ import {
 } from '../config/balance';
 import { getEnemyDef } from '../data/enemies';
 import { getItemDef } from '../data/items';
-import { REGIONS, type RegionDef } from '../data/regions';
+import { ENDLESS, REGIONS, type RegionDef } from '../data/regions';
 import type { RelicId } from '../data/relics';
 import { skillArmOf, type SkillFx, type SkillFxKey } from '../data/traceSkills';
 import { TECHNIQUES, TECHNIQUE_MULT, type TechniqueDef } from '../data/techniques';
@@ -170,6 +170,14 @@ export interface TraceHero {
   ownedArtifacts?: readonly string[];
   /** The player's first own run: its first kill surely drops gear */
   firstRun?: boolean;
+  /** No gear and no gold (endless, challenges) */
+  noLoot?: boolean;
+  /** No golden goblin (endless, challenges) */
+  noGoblin?: boolean;
+  /** No consumables (the ranked runs: what a player owned cannot be checked) */
+  noItems?: boolean;
+  /** No relics (challenges: the same for everyone) */
+  noRelics?: boolean;
 }
 
 export interface RegionRun {
@@ -207,6 +215,9 @@ export interface RegionRun {
   timeGained: number;
   maxTrace: number;
   totalDamage: number;
+  noLoot: boolean;
+  noItems: boolean;
+  noRelics: boolean;
   reason?: 'dead' | 'timeout' | 'retreat';
 }
 
@@ -525,7 +536,8 @@ export function newRegionTrace(
   hero: TraceHero,
 ): TraceState {
   const s = newTrace(seed, picked);
-  const region = REGIONS.find((x) => x.id === regionId) ?? REGIONS[0]!;
+  const region =
+    regionId === ENDLESS.id ? ENDLESS : (REGIONS.find((x) => x.id === regionId) ?? REGIONS[0]!);
   const r: RegionRun = {
     region,
     loop: 1,
@@ -539,7 +551,7 @@ export function newRegionTrace(
     attackMult: hero.attackMult * (1 + (hero.skills?.dmg ?? 0)),
     summonClock: 0,
     stopLeft: 0,
-    goblinDone: false,
+    goblinDone: !!hero.noGoblin,
     kills: 0,
     bosses: 0,
     gold: 0,
@@ -552,6 +564,9 @@ export function newRegionTrace(
     timeGained: 0,
     maxTrace: 0,
     totalDamage: 0,
+    noLoot: !!hero.noLoot,
+    noItems: !!hero.noItems,
+    noRelics: !!hero.noRelics,
   };
   startLoop(r);
   nextFoes(r);
@@ -592,17 +607,19 @@ function killFoe(r: RegionRun, f: Foe): boolean {
   if (f.escort) return false;
   const def = getEnemyDef(f.defId);
   r.kills++;
-  r.gold +=
-    r.region.goldPerKill * (f.boss ? PROGRESS.bossGold : f.treasure ? TREASURE.goldKills : 1);
+  if (!r.noLoot)
+    r.gold +=
+      r.region.goldPerKill * (f.boss ? PROGRESS.bossGold : f.treasure ? TREASURE.goldKills : 1);
   // Drops, as the main game always rolled them: bosses, golden elites and the goblin surely drop,
   // and theirs are rare or better
   const roll = r.lootRng.next();
   const promised = r.promised && r.drops.length === 0;
   if (
-    roll < def.dropRate * (f.boss ? 1 : r.region.loot.dropMult) ||
-    f.elite === 'golden' ||
-    f.treasure ||
-    promised
+    !r.noLoot &&
+    (roll < def.dropRate * (f.boss ? 1 : r.region.loot.dropMult) ||
+      f.elite === 'golden' ||
+      f.treasure ||
+      promised)
   ) {
     const count = f.boss
       ? LOOT.bossDrops
@@ -735,6 +752,7 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
       }
     if (eff < f.hp) {
       hurt(f, eff);
+      left = 0;
       if (weapon.applies) {
         setStatus(f, weapon.applies, linger);
         if (weapon.applies === 'frozen') f.stun += sk(s, 'freeze');
@@ -800,7 +818,7 @@ export function traceConsume(s: TraceState, effect: ConsumableEffect): boolean {
 
 function consume(s: TraceState, effect: ConsumableEffect): boolean {
   const r = s.run;
-  if (!r || s.over || s.offer) return false;
+  if (!r || r.noItems || s.over || s.offer) return false;
   switch (effect) {
     case 'heal':
       s.heroHp = Math.min(s.heroMax, s.heroHp + CONSUMABLE.healAmount);
@@ -914,6 +932,7 @@ function regionTick(s: TraceState, r: RegionRun, dt: number): EnemyHit[] {
 }
 
 function offerRelics(s: TraceState): void {
+  if (s.run?.noRelics) return;
   if (s.relics.length >= TRACE.relic.max + sk(s, 'relicMax')) return;
   const pool = TRACE_RELICS.filter((id) => !s.relics.includes(id));
   const offer: RelicId[] = [];

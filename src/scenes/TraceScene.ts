@@ -23,6 +23,8 @@ import {
   type Boost,
   type EnemyHit,
   type FoeView,
+  type TraceHero,
+  type TraceRunConfig,
   type TraceState,
   type TraceWave,
 } from '../core/trace';
@@ -30,7 +32,7 @@ import type { ItemInstance } from '../core/types';
 import { ELITES } from '../config/balance';
 import { getEnemyDef } from '../data/enemies';
 import { STATUS_NAMES, getItemDef } from '../data/items';
-import { REGIONS } from '../data/regions';
+import { ENDLESS, REGIONS, getRegion } from '../data/regions';
 import { getRelic, type RelicId } from '../data/relics';
 import {
   SKILL_ARMS,
@@ -46,7 +48,16 @@ import {
 import { getTechnique } from '../data/techniques';
 import { t } from '../i18n';
 import { hapticLight, hapticMedium } from '../platform/haptics';
-import { session } from '../platform/session';
+import { challengeOfPeriod } from '../core/challenge';
+import {
+  allowedInChallenge,
+  buildSubmission,
+  endlessSeason,
+  rankedHero,
+  type HeroBasis,
+  type RankMode,
+} from '../core/ranking';
+import { session, type ChallengeSortie } from '../platform/session';
 import { gameSpeed, getSave, persist } from '../platform/store';
 import { ItemIcon } from '../ui/itemIcon';
 import { Bar, Button, fitText, panel, ribbon } from '../ui/kit/widgets';
@@ -184,6 +195,13 @@ export class TraceScene extends Phaser.Scene {
   /** Bosses whose skill point is already in the save */
   private banked = 0;
   private seed = 1;
+  /** A challenge (the same seed, region and rules for everyone), an endless run, or an ordinary one */
+  private challenge: ChallengeSortie | null = null;
+  private mode: RankMode | 'normal' = 'normal';
+  /** What the run started from (a ranked run is sent with it) */
+  private cfg: TraceRunConfig | null = null;
+  private basis: HeroBasis | null = null;
+  private owned: string[] = [];
 
   init(data?: { open?: 'set' | 'skills' }): void {
     this.menu = data?.open ?? null;
@@ -191,8 +209,13 @@ export class TraceScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(COLORS.bg);
-    const want = session.regionId;
-    this.regionId = REGIONS.find((r) => r.id === want)?.id ?? REGIONS[0]!.id;
+    // A challenge is taken once (the result screen sets it again for 「もう一度」)
+    this.challenge = this.menu ? null : session.challenge;
+    if (!this.menu) session.challenge = null;
+    const want = this.challenge?.regionId ?? session.regionId;
+    this.regionId =
+      want === ENDLESS.id ? ENDLESS.id : (REGIONS.find((r) => r.id === want)?.id ?? REGIONS[0]!.id);
+    this.mode = this.challenge ? 'challenge' : this.regionId === ENDLESS.id ? 'endless' : 'normal';
     this.busy = false;
     this.picking = false;
     this.ended = false;
@@ -200,7 +223,7 @@ export class TraceScene extends Phaser.Scene {
     this.dragging = false;
     this.sprites = new Map();
     this.add.existing(
-      ribbon(this, W / 2, 56, t(REGIONS.find((r) => r.id === this.regionId)!.name)),
+      ribbon(this, W / 2, 56, t(this.challenge?.name ?? getRegion(this.regionId).name)),
     );
 
     panel(this, W / 2, 150, W - 40, 104, 'inset');
@@ -277,7 +300,8 @@ export class TraceScene extends Phaser.Scene {
   /** A boss beaten is a skill point at once (leaving the run early loses nothing) */
   private bank(): void {
     const r = this.s.run;
-    if (!r || r.bosses <= this.banked) return;
+    // A challenge pays nothing: it is the same for everyone
+    if (!r || this.mode === 'challenge' || r.bosses <= this.banked) return;
     getSave().trace.points += r.bosses - this.banked;
     this.banked = r.bosses;
     persist();
@@ -322,7 +346,10 @@ export class TraceScene extends Phaser.Scene {
 
   // ----- the set -----
 
-  /** The set in the save; with none chosen yet, the strongest five kinds */
+  /**
+   * The set in the save; with none chosen yet, the strongest five kinds. In a challenge: the gear
+   * of the set its rules allow, filled up with the strongest other gear they allow
+   */
   private pickedItems(): ItemInstance[] {
     const all = candidates();
     const tr = getSave().trace;
@@ -330,19 +357,48 @@ export class TraceScene extends Phaser.Scene {
       tr.set = all.slice(0, TRACE.slots).map((i) => i.uid);
       persist();
     }
-    return tr.set.map((u) => all.find((i) => i.uid === u)).filter((i): i is ItemInstance => !!i);
+    const own = tr.set
+      .map((u) => all.find((i) => i.uid === u))
+      .filter((i): i is ItemInstance => !!i);
+    if (!this.challenge) return own;
+    const rules = challengeOfPeriod(this.challenge.period).rules;
+    // One piece per kind: the strongest the rules allow (a rarer one may be banned)
+    const ok = traceCandidates(getSave().inventory.filter((i) => allowedInChallenge(i, rules)));
+    const set = own
+      .map((i) => ok.find((o) => o.defId === i.defId))
+      .filter((i): i is ItemInstance => !!i);
+    for (const i of ok) if (set.length < TRACE.slots && !set.includes(i)) set.push(i);
+    return set;
   }
 
   private start(): void {
     const save = getSave();
-    this.seed = randomSeed();
-    // The star rewards are gone: the skill web stands in for them
-    this.s = newRegionTrace(this.seed, this.pickedItems(), this.regionId, {
-      ...heroFrom(save.upgrades, 0),
-      skills: skillFx(skillTree().owned),
-      ownedArtifacts: [...ownedArtifactIds(save)],
-      firstRun: save.stats.runs === 0,
-    });
+    const set = this.pickedItems();
+    const owned = skillTree().owned.slice();
+    this.basis = null;
+    let hero: TraceHero;
+    if (this.mode === 'normal') {
+      this.seed = randomSeed();
+      // The star rewards are gone: the skill web stands in for them
+      hero = {
+        ...heroFrom(save.upgrades, 0),
+        skills: skillFx(owned),
+        ownedArtifacts: [...ownedArtifactIds(save)],
+        firstRun: save.stats.runs === 0,
+      };
+    } else {
+      // Ranked: the hero is built the way the server builds it again
+      this.seed = this.challenge?.seed ?? randomSeed();
+      const u = save.upgrades;
+      this.basis =
+        this.mode === 'endless'
+          ? { maxHp: u.maxHp, atb: u.atb, attack: u.attack, runTime: u.runTime }
+          : null;
+      hero = rankedHero(this.mode, this.basis, owned);
+    }
+    this.cfg = { seed: this.seed, set, regionId: this.regionId, hero };
+    this.owned = owned;
+    this.s = newRegionTrace(this.seed, set, this.regionId, hero);
     usedItems = new Map();
     this.banked = 0;
     this.ended = false;
@@ -799,7 +855,7 @@ export class TraceScene extends Phaser.Scene {
   /** Region mode: the consumables of the loadout, one use each per run. Tap to use */
   private refreshItems(): void {
     this.itemRow.removeAll(true);
-    if (!this.s.run) return;
+    if (!this.s.run || this.s.run.noItems) return;
     const save = getSave();
     const items = save.loadout.consumables
       .map((u) => save.inventory.find((i) => i.uid === u))
@@ -1211,7 +1267,25 @@ export class TraceScene extends Phaser.Scene {
       },
       ticks: 0,
     };
-    session.lastResult = { regionId: this.regionId, result, seed: this.seed };
+    const season = this.mode === 'challenge' ? this.challenge!.period : endlessSeason(Date.now());
+    session.lastResult = {
+      regionId: this.regionId,
+      result,
+      seed: this.seed,
+      ...(this.challenge ? { challenge: this.challenge } : {}),
+      ...(this.mode !== 'normal' && this.cfg
+        ? {
+            submission: buildSubmission(
+              this.mode,
+              season,
+              this.cfg,
+              this.basis,
+              this.owned,
+              this.s,
+            ),
+          }
+        : {}),
+    };
     this.time.delayedCall(500, () => this.scene.start('Result'));
   }
 }

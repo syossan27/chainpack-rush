@@ -593,13 +593,12 @@ export class ResultScene extends Phaser.Scene {
     // 挑戦は地域を覚えない（開放していない地域のこともある）。「もう一度」は同じ挑戦
     if (!challenge) session.regionId = regionId;
     // 挑戦は装備が出ないので、倉庫があふれていても同じ挑戦はできる
-    // Ordinary regions are fought by tracing (a set fills itself: no origin needed)
-    const traced = !challenge && regionId !== 'endless';
+    // Every battle is fought by tracing (a set fills itself: no origin needed)
     const blocked = challenge ? null : sortieBlock(save);
-    const block = traced && blocked === 'noOrigin' ? null : blocked;
+    const block = blocked === 'noOrigin' ? null : blocked;
     const again = () => {
       if (!block && challenge) session.challenge = challenge;
-      this.scene.start(block ? (traced ? 'StageSelect' : 'Loadout') : traced ? 'Trace' : 'Run');
+      this.scene.start(block ? 'StageSelect' : 'Trace');
     };
     new Button(
       this,

@@ -306,6 +306,22 @@ export function skillSeen(owned: readonly string[], id: string): boolean {
   return has.has(id) || (BY_ID.get(id)?.links.some((l) => has.has(l)) ?? false);
 }
 
+/** Held nodes as the game can make them: each one known, held once, and joined to the start */
+export function validOwned(owned: readonly string[]): boolean {
+  const has = new Set(owned);
+  if (has.size !== owned.length || !owned.every((id) => BY_ID.has(id))) return false;
+  has.add('start');
+  const seen = new Set(['start']);
+  const todo = ['start'];
+  while (todo.length)
+    for (const l of BY_ID.get(todo.pop()!)!.links)
+      if (has.has(l) && !seen.has(l)) {
+        seen.add(l);
+        todo.push(l);
+      }
+  return seen.size === has.size;
+}
+
 export type SkillBlock = 'owned' | 'far' | 'points' | null;
 
 /** Why the node cannot be bought with these points to spare (null: it can) */

@@ -453,48 +453,8 @@ export const UI: Dict = {
     'Besiege Gegner, um Ausrüstung aus Truhen zu bekommen. Tippe nach dem Öffnen auf einen Gegenstand, um seine Werte zu sehen.',
 
   // src/scenes/RunScene.ts
-  '今回だけ、伝説の装備を借りてきたよ！\n装備を集めると、いつかこうなる！':
-    'Nur dieses eine Mal hast du legendäre Ausrüstung geliehen! Sammle Ausrüstung, dann wirst du eines Tages auch so stark!',
-  '起点（番号の石）から矢印の向きに、\n装備が順番に攻撃するよ。これが「連鎖」！\n長くつながるほど、ダメージが大きくなる':
-    'Ab einem Ursprung (dem nummerierten Stein) greifen Gegenstände der Reihe nach entlang der Pfeile an. Das ist eine „Kette“! Je länger die Kette, desto größer der Schaden.',
-  '勇者は自動で進んで戦うよ。\n群れをまとめて倒したり、ボスを倒すと\n時間がのびる！':
-    'Dein Held läuft und kämpft automatisch. Besiege eine ganze Gruppe auf einmal oder einen Boss, um mehr Zeit zu bekommen!',
-  '残り時間。ふだんは0になるか、\nHPがなくなると終わり':
-    'Restzeit. Normalerweise endet die Expedition bei 0 oder wenn deine HP aufgebraucht sind.',
-  '残り時間。0になるか、HPがなくなると終わり。\n拾った装備は持ち帰れるよ':
-    'Restzeit. Die Expedition endet bei 0 oder wenn deine HP aufgebraucht sind. Gefundene Ausrüstung behältst du.',
-  '止めたいときはここ。撤退もできるよ。\nさあ、伝説の力を見てみよう！':
-    'Hier pausierst du. Du kannst auch den Rückzug antreten. Und jetzt: Sieh dir legendäre Kraft in Aktion an!',
-  '止めたいときはここ。撤退もできるよ': 'Hier pausierst du. Du kannst auch den Rückzug antreten.',
   '{n}周目': 'Runde {n}',
-  次の連鎖: 'Nächste Kette',
-  一時停止中: 'Pause',
-  再開: 'Weiter',
-  撤退する: 'Rückzug',
-  ここまでの戦利品を持ち帰ります: 'Du behältst die bisherige Beute',
-  '{region}　{loop}周目　×{speed}': '{region}  Runde {loop}  ×{speed}',
-  '{region}　{loop}周目': '{region}  Runde {loop}',
-  '防御 {n}': 'Verteidigung {n}',
-  '連鎖中！': 'Kette läuft!',
-  '{step}連鎖・{sec}秒': 'Kette {step} · {sec}s',
-  'FPS {fps}  敵 {enemies}  粒 {particles}  数字 {numbers}  seed {seed}':
-    'FPS {fps}  Gegner {enemies}  Partikel {particles}  Zahlen {numbers}  Seed {seed}',
-  '時間 +{sec}': 'Zeit +{sec}',
-  '時間 上限': 'Zeit max.',
-  '{loop}周目のボス　{name}': 'Boss der Runde {loop}  {name}',
-  'NEW RECORD! 最大連鎖': 'NEUER REKORD! Längste Kette',
-  'NEW RECORD! 最大ダメージ': 'NEUER REKORD! Höchster Schaden',
-  無効: 'Geblockt',
-  '激昂！': 'In Rage!',
-  'アーティファクト！ {name}': 'Artefakt! {name}',
-  '一網打尽！': 'Gruppen-K.o.!',
   'ボス撃破！': 'Boss besiegt!',
-  '復活！': 'Wiederbelebt!',
-  '再開する（HP全回復・+{sec}秒）': 'Wiederbeleben (volle HP, +{sec}s)',
-  '▶ 広告を見て再開（HP全回復・+{sec}秒）': '▶ Werbung: Wiederbeleben (volle HP, +{sec}s)',
-  あきらめる: 'Aufgeben',
-  '1回のランで1回だけ再開できます': 'Du kannst dich einmal pro Expedition wiederbeleben',
-
   // src/scenes/StageSelectScene.ts
   地域を選ぶ: 'Gebiet wählen',
   '出撃！': 'Los!',
@@ -647,13 +607,8 @@ export const UI: Dict = {
   '{el} +{n}（Lv{lv}↑）': '{el} +{n} (St.{lv}↑)',
   '{el} +{n}（Lv{lv}）': '{el} +{n} (St.{lv})',
   '熟練 {list}': 'Meisterschaft {list}',
-  '閃いた！ {name}': 'Geistesblitz! {name}',
   レア順: 'Seltenheit',
   装備ごと: 'Nach Art',
-  '黄金ゴブリンだ！ 逃げる前に倒せ！': 'Ein Goldkobold! Besiege ihn, bevor er flieht!',
-  '{name}を貼った！': '{name} angebracht!',
-  '黄金ゴブリンを倒した！': 'Goldkobold besiegt!',
-  '黄金ゴブリンに逃げられた…': 'Der Goldkobold ist entkommen…',
   黄金ゴブリン: 'Goldkobold',
   'レリックを1つ、盤面のマスへ': 'Ein Relikt auf ein Feld des Bretts legen',
   いらない: 'Verzichten',
@@ -679,7 +634,6 @@ export const UI: Dict = {
   'アクセサリー（{n}/{max}）': 'Accessoires ({n}/{max})',
   '{route}・コンボ ×{m}': '{route} · Kombo ×{m}',
   '{route}・毎秒 約{d}': '{route} · ~{d}/s',
-  'アクセサリー！': 'Accessoire!',
   'アクセサリーを手に入れた！': 'Ein Accessoire erhalten!',
   'アクセサリー入れがいっぱいなので {n}個を売りました（+{gold}G）':
     'Accessoire-Kasten voll: {n} verkauft (+{gold}G)',
@@ -742,8 +696,6 @@ export const UI: Dict = {
     'Das ist dein Lager. Hier liegen Ausrüstung und Verbrauchsitems, die nicht auf deinem Brett sind.',
   '装備は「配置」で盤面に並べるよ。\n拾った装備もここで置ける。\n「配置」を押してね':
     'Unter „Packen“ ordnest du Ausrüstung auf deinem Brett an. Auch gefundene Ausrüstung kommt hier hinein. Tippe auf „Packen“!',
-  '盤面の装備は、起点（番号の石）から\n矢印の向きに順番に攻撃するよ。\nこれが「連鎖」！':
-    'Die Gegenstände auf dem Brett greifen der Reihe nach an – ab dem Ursprung (dem nummerierten Stein) entlang der Pfeile. Das ist eine „Kette“!',
   盤面にある限り: 'Solange auf dem Brett',
   '装備中・ロック中・ほかの盤面で使用中・アーティファクトは売りません':
     'Ausgerüstetes, Gesperrtes, Ausrüstung anderer Bretter und Artefakte werden nie verkauft',
@@ -757,10 +709,6 @@ export const UI: Dict = {
   '今の挑戦用の配置を、ふだんの標準の盤面をもとに組み直します。\n制限に合わない装備は、使える装備に入れ替えます。':
     'Baue deine Prüfungs-Aufstellung aus deinem normalen Standardbrett neu auf.\nAusrüstung, die gegen die Regeln verstößt, wird durch erlaubte Ausrüstung ersetzt.',
   配置する: 'Bearbeiten',
-  挑戦用の配置を組んでください: 'Pack zuerst deine Prüfungs-Aufstellung',
-  配置が制限に合っていません: 'Deine Aufstellung erfüllt die Regeln nicht',
-  '勇者の足元のゲージがたまるたびに、\n起点が発火して、連鎖が始まるよ':
-    'Jedes Mal, wenn sich die Leiste unter dem Helden füllt, zündet der Ursprung und eine Kette beginnt.',
   '攻撃力 +{v}%': 'Angriff +{v}%',
   ボス特効: 'Bossjäger',
   '防御値 +{v}%': 'Verteidigung +{v}%',

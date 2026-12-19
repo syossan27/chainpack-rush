@@ -453,48 +453,8 @@ export const UI: Dict = {
     'Derrote inimigos para ganhar itens dos baús. Toque num item depois que ele abrir para ver os atributos.',
 
   // src/scenes/RunScene.ts
-  '今回だけ、伝説の装備を借りてきたよ！\n装備を集めると、いつかこうなる！':
-    'Só desta vez, você pegou equipamento lendário emprestado! Junte itens e um dia você vai ficar forte assim!',
-  '起点（番号の石）から矢印の向きに、\n装備が順番に攻撃するよ。これが「連鎖」！\n長くつながるほど、ダメージが大きくなる':
-    'A partir de uma Origem (a pedra numerada), os itens atacam em ordem seguindo as setas. Isso é uma "corrente"! Quanto mais longa a corrente, maior o dano.',
-  '勇者は自動で進んで戦うよ。\n群れをまとめて倒したり、ボスを倒すと\n時間がのびる！':
-    'Seu herói avança e luta sozinho. Derrote um grupo inteiro de uma vez ou um chefe para ganhar mais tempo!',
-  '残り時間。ふだんは0になるか、\nHPがなくなると終わり':
-    'Tempo restante. Normalmente, a expedição acaba quando ele chega a 0 ou quando seu HP acaba.',
-  '残り時間。0になるか、HPがなくなると終わり。\n拾った装備は持ち帰れるよ':
-    'Tempo restante. A expedição acaba quando ele chega a 0 ou quando seu HP acaba. Você fica com os itens que pegar.',
-  '止めたいときはここ。撤退もできるよ。\nさあ、伝説の力を見てみよう！':
-    'Toque aqui para pausar. Dá para recuar também. Agora, veja o poder lendário em ação!',
-  '止めたいときはここ。撤退もできるよ': 'Toque aqui para pausar. Dá para recuar também.',
   '{n}周目': 'Volta {n}',
-  次の連鎖: 'Próxima Corrente',
-  一時停止中: 'Pausado',
-  再開: 'Continuar',
-  撤退する: 'Recuar',
-  ここまでの戦利品を持ち帰ります: 'Você fica com o espólio obtido até agora',
-  '{region}　{loop}周目　×{speed}': '{region}  Volta {loop}  ×{speed}',
-  '{region}　{loop}周目': '{region}  Volta {loop}',
-  '防御 {n}': 'Defesa {n}',
-  '連鎖中！': 'Encadeando!',
-  '{step}連鎖・{sec}秒': 'Corrente {step} · {sec}s',
-  'FPS {fps}  敵 {enemies}  粒 {particles}  数字 {numbers}  seed {seed}':
-    'FPS {fps}  inimigos {enemies}  partículas {particles}  números {numbers}  seed {seed}',
-  '時間 +{sec}': 'Tempo +{sec}',
-  '時間 上限': 'Tempo Máx.',
-  '{loop}周目のボス　{name}': 'Chefe da Volta {loop}  {name}',
-  'NEW RECORD! 最大連鎖': 'NOVO RECORDE! Corrente Máx.',
-  'NEW RECORD! 最大ダメージ': 'NOVO RECORDE! Dano Máx.',
-  無効: 'Bloqueado',
-  '激昂！': 'Enfurecido!',
-  'アーティファクト！ {name}': 'Artefato! {name}',
-  '一網打尽！': 'Faxina!',
   'ボス撃破！': 'Chefe Derrotado!',
-  '復活！': 'Reviveu!',
-  '再開する（HP全回復・+{sec}秒）': 'Reviver (HP cheio, +{sec}s)',
-  '▶ 広告を見て再開（HP全回復・+{sec}秒）': '▶ Ver Anúncio: Reviver (HP cheio, +{sec}s)',
-  あきらめる: 'Desistir',
-  '1回のランで1回だけ再開できます': 'Você só pode reviver uma vez por expedição',
-
   // src/scenes/StageSelectScene.ts
   地域を選ぶ: 'Escolha a Região',
   '出撃！': 'Partir!',
@@ -648,13 +608,8 @@ export const UI: Dict = {
   '{el} +{n}（Lv{lv}↑）': '{el} +{n} (Nv{lv}↑)',
   '{el} +{n}（Lv{lv}）': '{el} +{n} (Nv{lv})',
   '熟練 {list}': 'Maestria {list}',
-  '閃いた！ {name}': 'Lampejo! {name}',
   レア順: 'Raridade',
   装備ごと: 'Por item',
-  '黄金ゴブリンだ！ 逃げる前に倒せ！': 'Um Goblin Dourado! Derrote-o antes que fuja!',
-  '{name}を貼った！': '{name} colocado!',
-  '黄金ゴブリンを倒した！': 'Goblin Dourado derrotado!',
-  '黄金ゴブリンに逃げられた…': 'O Goblin Dourado fugiu…',
   黄金ゴブリン: 'Goblin Dourado',
   'レリックを1つ、盤面のマスへ': 'Coloque uma relíquia numa casa do tabuleiro',
   いらない: 'Pular',
@@ -678,7 +633,6 @@ export const UI: Dict = {
   'アクセサリー（{n}/{max}）': 'Acessórios ({n}/{max})',
   '{route}・コンボ ×{m}': '{route} · Combo ×{m}',
   '{route}・毎秒 約{d}': '{route} · ~{d}/s',
-  'アクセサリー！': 'Acessório!',
   'アクセサリーを手に入れた！': 'Conseguiu um acessório!',
   'アクセサリー入れがいっぱいなので {n}個を売りました（+{gold}G）':
     'Estojo de acessórios cheio: {n} vendido(s) (+{gold}G)',
@@ -741,8 +695,6 @@ export const UI: Dict = {
     'Este é o Armazém. Os itens e consumíveis que não estão no tabuleiro ficam aqui.',
   '装備は「配置」で盤面に並べるよ。\n拾った装備もここで置ける。\n「配置」を押してね':
     'Em "Equipar", você organiza os itens no tabuleiro. Os itens que você pegar também vão para lá. Toque em "Equipar"!',
-  '盤面の装備は、起点（番号の石）から\n矢印の向きに順番に攻撃するよ。\nこれが「連鎖」！':
-    'Os itens do tabuleiro atacam em ordem, começando pela Origem (a pedra numerada) e seguindo as setas. Isso é uma "corrente"!',
   盤面にある限り: 'Enquanto estiver no tabuleiro',
   '装備中・ロック中・ほかの盤面で使用中・アーティファクトは売りません':
     'Itens equipados, travados ou em outro tabuleiro e Artefatos nunca são vendidos',
@@ -756,10 +708,6 @@ export const UI: Dict = {
   '今の挑戦用の配置を、ふだんの標準の盤面をもとに組み直します。\n制限に合わない装備は、使える装備に入れ替えます。':
     'Remonta a organização do Desafio a partir do seu Tabuleiro Padrão de sempre.\nItens que quebram as regras são trocados por itens permitidos.',
   配置する: 'Editar Organização',
-  挑戦用の配置を組んでください: 'Monte primeiro a organização do Desafio',
-  配置が制限に合っていません: 'Sua organização não segue as regras',
-  '勇者の足元のゲージがたまるたびに、\n起点が発火して、連鎖が始まるよ':
-    'Cada vez que a barra aos pés do herói enche, a Origem dispara e começa uma corrente.',
   '攻撃力 +{v}%': 'Ataque +{v}%',
   ボス特効: 'Mata-Chefes',
   '防御値 +{v}%': 'Defesa +{v}%',
