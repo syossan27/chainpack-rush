@@ -17,8 +17,11 @@ import {
   takeRelic,
   traceCandidates,
   traceFire,
-  traceTick,
+  traceRetreat,
+  traceStep,
+  TRACE_TICK,
   type Boost,
+  type EnemyHit,
   type FoeView,
   type TraceState,
   type TraceWave,
@@ -168,6 +171,7 @@ export class TraceScene extends Phaser.Scene {
   private timeText!: Phaser.GameObjects.Text;
   private itemRow!: Phaser.GameObjects.Container;
   private foeSig = '';
+  private clockDebt = 0;
   private setRow!: Phaser.GameObjects.Container;
 
   constructor() {
@@ -266,8 +270,7 @@ export class TraceScene extends Phaser.Scene {
       return;
     }
     if (this.busy) return;
-    this.s.over = true;
-    this.s.run.reason = 'retreat';
+    traceRetreat(this.s);
     this.finish();
   }
 
@@ -282,7 +285,13 @@ export class TraceScene extends Phaser.Scene {
 
   override update(_time: number, delta: number): void {
     if (this.busy || this.picking || this.ended) return;
-    const hits = traceTick(this.s, delta / 1000);
+    // The clock runs in whole ticks, so that a run can be played again from its inputs
+    this.clockDebt += Math.min(delta, 250) / 1000;
+    const hits: EnemyHit[] = [];
+    while (this.clockDebt >= TRACE_TICK && !this.s.over && !this.s.offer) {
+      this.clockDebt -= TRACE_TICK;
+      hits.push(...traceStep(this.s));
+    }
     this.refreshTime();
     if (this.s.run) {
       // Poison, a goblin running off, a boss beaten by poison: the field may change between firings

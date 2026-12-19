@@ -4,9 +4,11 @@ import {
   boostOf,
   canExtend,
   enemyAttack,
+  longestPath,
   newRegionTrace,
   newTrace,
   reachableTechniques,
+  replayTrace,
   takeRelic,
   traceCandidates,
   traceConsume,
@@ -391,7 +393,7 @@ describe('region mode', () => {
     expect(r.timeLeft).toBe(t0);
     r.foes.forEach((f) => (f.clock = 1e9));
     traceTick(s, 2);
-    expect(r.timeLeft).toBe(t0 - 1);
+    expect(r.timeLeft).toBeCloseTo(t0 - 1, 6);
   });
 
   it('lets only the front two attack', () => {
@@ -403,6 +405,55 @@ describe('region mode', () => {
       f.atk = 1;
     });
     expect(traceTick(s, 0.2)).toHaveLength(2);
+  });
+});
+
+describe('replay', () => {
+  const cfg = {
+    seed: 77,
+    set: SET,
+    regionId: 'grassland',
+    hero: { maxHp: 100, attackMult: 1, runTime: 30, skills: { dmg: 0.1, startRelic: 1 } },
+  };
+
+  /** A bot's run: the longest trace again and again, after a second of thought */
+  function botRun(): TraceState {
+    const s = newRegionTrace(cfg.seed, cfg.set, cfg.regionId, cfg.hero);
+    let guard = 0;
+    while (!s.over && guard++ < 2000) {
+      if (s.offer) takeRelic(s, s.offer[0]!);
+      traceTick(s, 1.3);
+      if (s.over) break;
+      const path = longestPath(s);
+      if (path.length) traceFire(s, path);
+      if (guard === 3) traceConsume(s, 'heal');
+    }
+    return s;
+  }
+
+  it('plays a run again from its inputs, to the same end', () => {
+    const a = botRun();
+    expect(a.inputs.length).toBeGreaterThan(5);
+    const b = replayTrace(cfg, a.inputs)!;
+    expect(b).not.toBeNull();
+    expect(b.ticks).toBe(a.ticks);
+    expect(b.run!.totalDamage).toBe(a.run!.totalDamage);
+    expect(b.run!.loop).toBe(a.run!.loop);
+    expect(b.run!.reason).toBe(a.run!.reason);
+    expect(b.run!.drops.map((d) => d.defId)).toEqual(a.run!.drops.map((d) => d.defId));
+    expect(b.heroHp).toBe(a.heroHp);
+  });
+
+  it('refuses inputs that do not fit the run', () => {
+    const a = botRun();
+    const fire = a.inputs.findIndex((x) => x.k === 'fire');
+    const early = a.inputs.map((x, i) => (i === fire + 2 ? { ...x, t: 0 } : x));
+    expect(replayTrace(cfg, early)).toBeNull();
+    const bad = a.inputs.map((x, i) => (i === fire && x.k === 'fire' ? { ...x, path: [0, 29] } : x));
+    expect(replayTrace(cfg, bad)).toBeNull();
+    // A stronger hero than the one the run was played with gives another run: the inputs stop fitting
+    const other = replayTrace({ ...cfg, seed: 78 }, a.inputs);
+    expect(other === null || other.run!.totalDamage !== a.run!.totalDamage).toBe(true);
   });
 });
 
@@ -476,7 +527,7 @@ describe('the enemy', () => {
   it('ends the run when the hero falls', () => {
     const s = run(SET, QUIET);
     s.heroHp = 1;
-    traceTick(s, TRACE.enemyInterval);
+    traceTick(s, TRACE.enemyInterval + 0.1);
     expect(s.over).toBe(true);
     expect(traceFire(s, [0])).toBeNull();
   });

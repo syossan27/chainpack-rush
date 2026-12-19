@@ -43,7 +43,7 @@ import { TECHNIQUES, TECHNIQUE_MULT, type TechniqueDef } from '../data/technique
 import { findCombo } from './damage';
 import { rollLoop } from './layout';
 import { rollLoot } from './loot';
-import { Rng } from './rng';
+import { Rng, ipow } from './rng';
 import type { ConsumableEffect, Dir, Element, ItemDef, ItemInstance, Status } from './types';
 import { basePower } from './power';
 
@@ -264,8 +264,21 @@ export interface TraceState {
   skills?: SkillFx;
   /** The weapon of the trace before this one (for the web's 連斬) */
   lastTraced?: string;
+  /** Ticks of the clock run so far (TRACE_TICK seconds each; it stands still while an offer waits) */
+  ticks: number;
+  /** What the player did, each with the tick it was done on: enough to play the run again */
+  inputs: TraceInput[];
   stats: TraceStats;
 }
+
+/** One tick of the battle's clock, in seconds. Every run advances by whole ticks only */
+export const TRACE_TICK = 1 / 60;
+
+export type TraceInput =
+  | { t: number; k: 'fire'; path: number[] }
+  | { t: number; k: 'relic'; id: RelicId | null }
+  | { t: number; k: 'use'; effect: ConsumableEffect }
+  | { t: number; k: 'retreat' };
 
 export interface TraceHit {
   cell: number;
@@ -340,11 +353,11 @@ function matchTechnique(seq: readonly string[]): TechniqueDef | undefined {
 }
 
 function enemyMaxAt(s: TraceState, level: number): number {
-  return Math.round(s.unit * TRACE.enemyHp * TRACE.enemyHpGrowth ** (level - 1));
+  return Math.round(s.unit * TRACE.enemyHp * ipow(TRACE.enemyHpGrowth, level - 1));
 }
 
 export function enemyAttack(s: TraceState): number {
-  return Math.round(s.unit * TRACE.enemyAtk * TRACE.enemyAtkGrowth ** (s.level - 1));
+  return Math.round(s.unit * TRACE.enemyAtk * ipow(TRACE.enemyAtkGrowth, s.level - 1));
 }
 
 /** A new piece of a random slot (an empty slot: ×) */
@@ -389,6 +402,8 @@ export function newTrace(seed: number, picked: readonly ItemInstance[]): TraceSt
     over: false,
     relics: [],
     offer: null,
+    ticks: 0,
+    inputs: [],
     stats: {
       traces: 0,
       tracedPieces: 0,
@@ -415,14 +430,14 @@ function spawnFoe(r: RegionRun, defId: string, escort = false, elite: EliteId | 
   const def = getEnemyDef(defId);
   const n = r.loop - 1;
   const el = elite ? ELITES[elite] : null;
-  const maxHp = def.hp * r.region.power.hp * LOOP_SCALING.hp ** n * (el?.hp ?? 1);
+  const maxHp = def.hp * r.region.power.hp * ipow(LOOP_SCALING.hp, n) * (el?.hp ?? 1);
   const interval = def.interval * (el?.interval ?? 1);
   return {
     id: r.made++,
     defId,
     hp: maxHp,
     maxHp,
-    atk: def.atk * r.region.power.atk * LOOP_SCALING.atk ** n * (el?.atk ?? 1),
+    atk: def.atk * r.region.power.atk * ipow(LOOP_SCALING.atk, n) * (el?.atk ?? 1),
     interval,
     clock: interval * (def.boss ? 1 : 1 - r.rng.next() * FIELD.attackPhaseJitter),
     boss: def.boss,
@@ -778,6 +793,12 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
 
 /** Use a consumable's effect. False: this battle has no use for it (or nothing to use it on) */
 export function traceConsume(s: TraceState, effect: ConsumableEffect): boolean {
+  if (!consume(s, effect)) return false;
+  s.inputs.push({ t: s.ticks, k: 'use', effect });
+  return true;
+}
+
+function consume(s: TraceState, effect: ConsumableEffect): boolean {
   const r = s.run;
   if (!r || s.over || s.offer) return false;
   switch (effect) {
@@ -993,7 +1014,7 @@ function fire(
   let boosted = false;
   cells.forEach((cell, i) => {
     const p = s.cells[cell]!;
-    let step = TRACE.growth ** i * all * (long ? R.fist : 1);
+    let step = ipow(TRACE.growth, i) * all * (long ? R.fist : 1);
     if (traced && i > 0) {
       const prev = cells[i - 1]!;
       if (prev % bw !== cell % bw && Math.floor(prev / bw) !== Math.floor(cell / bw)) {
@@ -1171,6 +1192,7 @@ function cascadeGroup(s: TraceState, fresh: ReadonlySet<number>): number[] | nul
 /** Trace a path: it fires, then every group a new piece completes fires. Null: not a valid path */
 export function traceFire(s: TraceState, path: readonly number[]): TraceWave[] | null {
   if (!validPath(s, path)) return null;
+  s.inputs.push({ t: s.ticks, k: 'fire', path: path.slice() });
   const fresh = new Set<number>();
   const waves = [fire(s, 'trace', path, fresh)];
   while (waves.length < TRACE.maxWaves) {
@@ -1186,6 +1208,16 @@ export function takeRelic(s: TraceState, id: RelicId | null): boolean {
   if (!s.offer || (id && !s.offer.includes(id))) return false;
   if (id) s.relics.push(id);
   s.offer = null;
+  s.inputs.push({ t: s.ticks, k: 'relic', id });
+  return true;
+}
+
+/** Leave the run with what it has earned. False: no run to leave */
+export function traceRetreat(s: TraceState): boolean {
+  if (!s.run || s.over) return false;
+  s.over = true;
+  s.run.reason = 'retreat';
+  s.inputs.push({ t: s.ticks, k: 'retreat' });
   return true;
 }
 
@@ -1197,12 +1229,16 @@ export interface EnemyHit {
   from?: string;
 }
 
-/** Run the enemy's clock (the scene stops calling this while a firing plays) */
-export function traceTick(s: TraceState, dt: number): EnemyHit[] {
+/**
+ * One tick of the clock (the scene runs none while a firing plays; none run while an offer waits).
+ * Returns the enemies' hits of this tick
+ */
+export function traceStep(s: TraceState): EnemyHit[] {
   const out: EnemyHit[] = [];
   if (s.over || s.offer) return out;
-  if (s.run) return regionTick(s, s.run, dt);
-  s.clock -= dt;
+  s.ticks++;
+  if (s.run) return regionTick(s, s.run, TRACE_TICK);
+  s.clock -= TRACE_TICK;
   while (s.clock <= 0 && !s.over) {
     s.clock += TRACE.enemyInterval;
     const damage = enemyAttack(s);
@@ -1213,6 +1249,60 @@ export function traceTick(s: TraceState, dt: number): EnemyHit[] {
     if (s.heroHp <= 0) s.over = true;
   }
   return out;
+}
+
+/** Run the clock for about this many seconds, in whole ticks (bots and tests) */
+export function traceTick(s: TraceState, dt: number): EnemyHit[] {
+  const out: EnemyHit[] = [];
+  for (let n = Math.round(dt / TRACE_TICK); n > 0 && !s.over && !s.offer; n--)
+    out.push(...traceStep(s));
+  return out;
+}
+
+/** What a run starts from: with the inputs, enough to play it again */
+export interface TraceRunConfig {
+  seed: number;
+  set: ItemInstance[];
+  regionId: string;
+  hero: TraceHero;
+}
+
+export const TRACE_REPLAY = {
+  /** A replay never runs longer than this many ticks (an hour of clock) */
+  maxTicks: 60 * 60 * 60,
+  maxInputs: 4000,
+} as const;
+
+/**
+ * Play a run again from its inputs. Null: the inputs do not fit the run (out of order, not valid
+ * when they came, or the run was still going after the last one and never ended)
+ */
+export function replayTrace(cfg: TraceRunConfig, inputs: readonly TraceInput[]): TraceState | null {
+  if (inputs.length > TRACE_REPLAY.maxInputs) return null;
+  const s = newRegionTrace(cfg.seed, cfg.set, cfg.regionId, cfg.hero);
+  for (const inp of inputs) {
+    if (!Number.isInteger(inp.t) || inp.t < s.ticks || inp.t > TRACE_REPLAY.maxTicks) return null;
+    while (s.ticks < inp.t) {
+      if (s.over || s.offer) return null;
+      traceStep(s);
+    }
+    if (s.over) return null;
+    const ok =
+      inp.k === 'fire'
+        ? traceFire(s, inp.path) !== null
+        : inp.k === 'relic'
+          ? takeRelic(s, inp.id)
+          : inp.k === 'use'
+            ? traceConsume(s, inp.effect)
+            : traceRetreat(s);
+    if (!ok) return null;
+  }
+  // After the last input the clock runs out by itself (or the hero falls)
+  while (!s.over) {
+    if (s.offer || s.ticks > TRACE_REPLAY.maxTicks) return null;
+    traceStep(s);
+  }
+  return s;
 }
 
 /** The longest path from each cell's group (a bot's and the hint's move). Small boards only */
