@@ -24,7 +24,7 @@ export const TRACE = {
   cascadeMin: 4,
   cascadeMult: 1,
   /** A piece that only slid down also sets a group off (not just a new one) */
-  cascadeMoved: false,
+  cascadeMoved: true,
   /** Boosts one piece can hold; more are lost */
   boostMax: 3,
   /** Element / guard boost: this share of the giver's power; power boost: this much more damage */
