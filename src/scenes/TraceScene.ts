@@ -12,6 +12,7 @@ import {
   newRegionTrace,
   newTrace,
   reachableTechniques,
+  traceConsume,
   takeRelic,
   traceCandidates,
   traceFire,
@@ -22,7 +23,9 @@ import {
   type TraceWave,
 } from '../core/trace';
 import type { ItemInstance } from '../core/types';
+import { ELITES } from '../config/balance';
 import { getEnemyDef } from '../data/enemies';
+import { STATUS_NAMES, getItemDef } from '../data/items';
 import { REGIONS } from '../data/regions';
 import { getRelic, type RelicId } from '../data/relics';
 import { getTechnique } from '../data/techniques';
@@ -45,6 +48,8 @@ let picked: string[] | null = null;
 let bestLevel = 1;
 /** The region whose enemies the run fights (null: the trial's own enemy, one after another) */
 let regionId: string | null = REGIONS[0]!.id;
+/** Consumables used in the run in play (the save keeps them: the trial only reads it) */
+let usedItems = new Set<string>();
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const cx = (cell: number) => LEFT + (cell % TRACE.board.w) * CELL + CELL / 2;
@@ -114,6 +119,8 @@ export class TraceScene extends Phaser.Scene {
   private historyRow!: Phaser.GameObjects.Container;
   private relicRow!: Phaser.GameObjects.Container;
   private timeText!: Phaser.GameObjects.Text;
+  private itemRow!: Phaser.GameObjects.Container;
+  private foeSig = '';
   private setRow!: Phaser.GameObjects.Container;
 
   constructor() {
@@ -159,7 +166,8 @@ export class TraceScene extends Phaser.Scene {
     this.heroText = this.add.text(48, 916, '', textStyle(24)).setOrigin(0, 0.5);
     this.shieldText = this.add.text(W - 48, 916, '', textStyle(24, '#9fd0ff')).setOrigin(1, 0.5);
     this.heroBar = new Bar(this, 48, 956, W - 96, 26, 'green');
-    this.setRow = this.add.container(0, 1070);
+    this.setRow = this.add.container(0, 1058);
+    this.itemRow = this.add.container(0, 1138);
 
     new Button(this, 130, 1204, t('戻る'), () => this.scene.start('Base'), {
       width: 200,
@@ -199,6 +207,14 @@ export class TraceScene extends Phaser.Scene {
     if (this.busy || this.picking || this.ended) return;
     const hits = traceTick(this.s, delta / 1000);
     this.refreshTime();
+    if (this.s.run) {
+      // Poison, a goblin running off, a boss beaten by poison: the field may change between firings
+      const r = this.s.run;
+      const f = r.foes[0];
+      const sig = `${r.made}:${r.foes.length}:${f ? Math.ceil(f.hp) : 0}:${f ? [...f.statuses.keys()].join() : ''}`;
+      if (sig !== this.foeSig) this.refreshBars();
+      if (this.s.offer) this.showRelics(true);
+    }
     if (this.s.over && !hits.length) this.finish();
     if (!hits.length) return;
     for (const h of hits) {
@@ -231,6 +247,7 @@ export class TraceScene extends Phaser.Scene {
       ? newRegionTrace(seed, this.pickedItems(), regionId, heroStats(getSave()))
       : newTrace(seed, this.pickedItems());
     this.s = run;
+    usedItems = new Set();
     this.ended = false;
     this.busy = false;
     this.path = [];
@@ -490,6 +507,37 @@ export class TraceScene extends Phaser.Scene {
     this.relicRow.add(zone);
   }
 
+  /** Region mode: the consumables of the loadout, one use each per run. Tap to use */
+  private refreshItems(): void {
+    this.itemRow.removeAll(true);
+    if (!this.s.run) return;
+    const save = getSave();
+    const items = save.loadout.consumables
+      .map((u) => save.inventory.find((i) => i.uid === u))
+      .filter((i): i is ItemInstance => !!i);
+    items.forEach((it, i) => {
+      const x = W / 2 + (i - (items.length - 1) / 2) * 76;
+      const ic = new ItemIcon(this, x, 0, it, 60);
+      const effect = getItemDef(it.defId).effect;
+      const usable = !!effect && effect !== 'rally' && effect !== 'critUp';
+      if (usedItems.has(it.uid) || !usable) ic.setAlpha(0.3);
+      else {
+        ic.setSize(72, 60).setInteractive();
+        ic.on('pointerup', () => {
+          if (this.busy || this.picking || this.ended || !effect) return;
+          if (!traceConsume(this.s, effect)) return;
+          usedItems.add(it.uid);
+          sfx('defense');
+          hapticMedium();
+          this.refreshBars();
+          this.refreshItems();
+          if (this.s.offer) this.showRelics(true);
+        });
+      }
+      this.itemRow.add(ic);
+    });
+  }
+
   /** A held relic's badge jumps when it pays */
   private flashRelic(id: RelicId): void {
     const b = this.relicRow.getByName(id);
@@ -559,6 +607,7 @@ export class TraceScene extends Phaser.Scene {
     this.refreshBars();
     this.refreshHistory();
     this.refreshRelics();
+    this.refreshItems();
     this.note.setText(t('同じ武器をなぞって、指を離すと発火'));
   }
 
@@ -573,10 +622,19 @@ export class TraceScene extends Phaser.Scene {
     const f = v ? v.front : (r.foes[0] ?? null);
     const count = v ? v.count : r.foes.length;
     const loop = v ? v.loop : r.loop;
-    const name = f ? t(getEnemyDef(f.defId).name) : '';
+    const elite = f?.elite ? `${t(ELITES[f.elite].name)} ` : '';
+    const name = !f ? '' : f.treasure ? t('黄金ゴブリン') : elite + t(getEnemyDef(f.defId).name);
+    const st = f
+      ? (Array.isArray(f.statuses) ? f.statuses : [...f.statuses.keys()])
+          .map((x) => `[${t(STATUS_NAMES[x] ?? x)}]`)
+          .join('')
+      : '';
+    this.enemyText.setScale(1);
     this.enemyText.setText(
-      `${t('{n}周目', { n: loop })} ${name}${count > 1 ? `  ${t('あと{n}体', { n: count - 1 })}` : ''}`,
+      `${t('{n}周目', { n: loop })} ${name}${st}${count > 1 ? `  ${t('あと{n}体', { n: count - 1 })}` : ''}`,
     );
+    if (!v)
+      this.foeSig = `${r.made}:${r.foes.length}:${f ? Math.ceil(f.hp) : 0}:${[...(r.foes[0]?.statuses.keys() ?? [])].join()}`;
     fitText(this.enemyText, W - 300);
     this.enemyHpText.setText(f ? `${Math.max(0, Math.ceil(f.hp))} / ${Math.ceil(f.maxHp)}` : '');
     this.enemyBar.setRatio(f ? f.hp / f.maxHp : 0);
@@ -784,6 +842,8 @@ export class TraceScene extends Phaser.Scene {
         else if (w.kills) this.float(W / 2, 150, `${t('撃破！')} ×${w.kills}`, '#ffd84a', 40);
         if (w.kills) sfx('enemyDown');
         if (w.foes.blocked) this.float(W / 2, 150, t('効かない！'), '#b0b0c0', 36);
+        if (w.foes.combos.length && !w.foes.bossKilled)
+          this.banner(w.foes.combos.map((c) => t(c)).join(' '), '#ff9a4a', 42);
         this.refreshFoes(w.foes);
       } else if (w.kills) {
         this.refreshBars(level, 0, this.enemyMaxShown(level, w));

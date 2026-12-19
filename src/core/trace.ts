@@ -12,19 +12,36 @@
 // scales them, the hero's HP, attack and run time from the save. Shown only: nothing is banked.
 // Provisional: a firing hits the front enemy and the rest of it carries on through the group; the
 // two front enemies and the back row attack; "one hit" for a damage threshold is a whole firing.
-// Left out: elites, the golden goblin, statuses, mastery, charms, consumables.
+// Statuses and combos work once per firing: a firing reads the enemy's statuses when it reaches it
+// (a combo uses one up), and leaves its weapon's status on the enemy it stops at. Elites, the golden
+// goblin and consumables are in. Left out on purpose (user, 2026-12-19): mastery and charms.
 //
 // Order of one firing: damage → boosts to the arrows' targets that stay → the fired pieces and the
 // × pieces beside them leave → fall → refill → groups holding a new piece fire (and so on).
-import { BOSS, FIELD, LOOP_SCALING, PROGRESS, TIME_BONUS } from '../config/balance';
+import {
+  BOSS,
+  CONSUMABLE,
+  ELITES,
+  FIELD,
+  LIGHT_DARK,
+  LOOP_SCALING,
+  LUCK,
+  POISON,
+  PROGRESS,
+  STATUS,
+  TIME_BONUS,
+  TREASURE,
+  type EliteId,
+} from '../config/balance';
 import { getEnemyDef } from '../data/enemies';
 import { getItemDef } from '../data/items';
 import { REGIONS, type RegionDef } from '../data/regions';
 import type { RelicId } from '../data/relics';
 import { TECHNIQUES, TECHNIQUE_MULT, type TechniqueDef } from '../data/techniques';
+import { findCombo } from './damage';
 import { rollLoop } from './layout';
 import { Rng } from './rng';
-import type { Dir, Element, ItemInstance } from './types';
+import type { ConsumableEffect, Dir, Element, ItemDef, ItemInstance, Status } from './types';
 import { basePower } from './yaku';
 
 export const TRACE = {
@@ -123,6 +140,18 @@ export interface Foe {
   boss: boolean;
   escort: boolean;
   enraged: boolean;
+  elite: EliteId | null;
+  /** The golden goblin: runs off when fleeLeft runs out */
+  treasure: boolean;
+  fleeLeft: number;
+  /** Seconds each status has left */
+  statuses: Map<Status, number>;
+  poisonDps: number;
+  poisonLayers: number;
+  /** Seconds it cannot attack (frozen, sealed) */
+  stun: number;
+  /** Seconds its damage threshold is down (shattered) */
+  guardBroken: number;
 }
 
 /** What the hero brings from the save into a region run */
@@ -146,6 +175,9 @@ export interface RegionRun {
   timeLeft: number;
   attackMult: number;
   summonClock: number;
+  /** Seconds the enemies and the timer stand still (時止めの砂時計) */
+  stopLeft: number;
+  goblinDone: boolean;
   kills: number;
   bosses: number;
   /** What the run would have paid (shown only) */
@@ -158,10 +190,20 @@ export interface RegionRun {
 export interface FoeView {
   loop: number;
   /** The front enemy now (after a kill: the next one) */
-  front: { defId: string; hp: number; maxHp: number; boss: boolean } | null;
+  front: {
+    defId: string;
+    hp: number;
+    maxHp: number;
+    boss: boolean;
+    elite: EliteId | null;
+    treasure: boolean;
+    statuses: Status[];
+  } | null;
   count: number;
   /** Enemies this firing beat, in order */
   killed: string[];
+  /** Labels of the combos it made (data: COMBOS, POISON.burstLabel) */
+  combos: string[];
   /** A threshold enemy shrugged the firing off */
   blocked: boolean;
   bossKilled: boolean;
@@ -332,22 +374,60 @@ export function newTrace(seed: number, picked: readonly ItemInstance[]): TraceSt
 
 // ----- region mode -----
 
-function spawnFoe(r: RegionRun, defId: string, escort = false): Foe {
+const GOBLIN = 'goblin';
+/** A group that is the golden goblin alone */
+const GOBLIN_GROUP = '*goblin';
+
+function spawnFoe(r: RegionRun, defId: string, escort = false, elite: EliteId | null = null): Foe {
   const def = getEnemyDef(defId);
   const n = r.loop - 1;
-  const maxHp = def.hp * r.region.power.hp * LOOP_SCALING.hp ** n;
+  const el = elite ? ELITES[elite] : null;
+  const maxHp = def.hp * r.region.power.hp * LOOP_SCALING.hp ** n * (el?.hp ?? 1);
+  const interval = def.interval * (el?.interval ?? 1);
   return {
     id: r.made++,
     defId,
     hp: maxHp,
     maxHp,
-    atk: def.atk * r.region.power.atk * LOOP_SCALING.atk ** n,
-    interval: def.interval,
-    clock: def.interval * (def.boss ? 1 : 1 - r.rng.next() * FIELD.attackPhaseJitter),
+    atk: def.atk * r.region.power.atk * LOOP_SCALING.atk ** n * (el?.atk ?? 1),
+    interval,
+    clock: interval * (def.boss ? 1 : 1 - r.rng.next() * FIELD.attackPhaseJitter),
     boss: def.boss,
     escort,
     enraged: false,
+    elite,
+    treasure: false,
+    fleeLeft: 0,
+    statuses: new Map(),
+    poisonDps: 0,
+    poisonLayers: 0,
+    stun: 0,
+    guardBroken: 0,
   };
+}
+
+/** A group, with one elite in it at most */
+function spawnGroup(r: RegionRun, ids: readonly string[]): Foe[] {
+  if (ids[0] === GOBLIN_GROUP) {
+    const g = spawnFoe(r, GOBLIN);
+    g.treasure = true;
+    g.maxHp *= TREASURE.hpMult;
+    g.hp = g.maxHp;
+    g.fleeLeft = TREASURE.fleeSeconds;
+    return [g];
+  }
+  const chance = Math.min(
+    LUCK.eliteChanceMax,
+    LUCK.eliteChance + LUCK.eliteChancePerLoop * (r.loop - 1),
+  );
+  const at = r.rng.next() < chance ? r.rng.int(ids.length) : -1;
+  const kind =
+    at >= 0
+      ? r.rng.weighted(
+          (Object.keys(ELITES) as EliteId[]).map((k) => [k, ELITES[k].weight] as [EliteId, number]),
+        )
+      : null;
+  return ids.map((id, i) => spawnFoe(r, id, false, i === at ? kind : null));
 }
 
 function startLoop(r: RegionRun): void {
@@ -355,13 +435,18 @@ function startLoop(r: RegionRun): void {
   r.groups = layout.groups.map((g) => g.enemies.slice());
   r.bossId = layout.bossId;
   r.bossCame = false;
+  // Once per run, the lone goblin may take one group's place
+  if (!r.goblinDone && r.groups.length && r.rng.next() < TREASURE.chance) {
+    r.groups[r.rng.int(r.groups.length)] = [GOBLIN_GROUP];
+    r.goblinDone = true;
+  }
 }
 
 /** Bring on the next group, the boss after the last one, then the next loop */
 function nextFoes(r: RegionRun): void {
   while (r.foes.length === 0) {
     const g = r.groups.shift();
-    if (g) r.foes = g.map((id) => spawnFoe(r, id));
+    if (g) r.foes = spawnGroup(r, g);
     else if (!r.bossCame) {
       r.bossCame = true;
       const boss = spawnFoe(r, r.bossId);
@@ -401,6 +486,8 @@ export function newRegionTrace(
     timeLeft: hero.runTime,
     attackMult: hero.attackMult,
     summonClock: 0,
+    stopLeft: 0,
+    goblinDone: false,
     kills: 0,
     bosses: 0,
     gold: 0,
@@ -414,57 +501,179 @@ export function newRegionTrace(
   return s;
 }
 
-/** A firing's damage against the group: the front enemy first, the rest carries on behind it */
-function hitFoes(s: TraceState, r: RegionRun, damage: number, element: Element): FoeView {
+function viewOf(r: RegionRun, v: Omit<FoeView, 'loop' | 'front' | 'count'>): FoeView {
+  const f = r.foes[0];
+  return {
+    loop: r.loop,
+    front: f
+      ? {
+          defId: f.defId,
+          hp: f.hp,
+          maxHp: f.maxHp,
+          boss: f.boss,
+          elite: f.elite,
+          treasure: f.treasure,
+          statuses: [...f.statuses.keys()],
+        }
+      : null,
+    count: r.foes.length,
+    ...v,
+  };
+}
+
+/** Take a beaten enemy off the field and count what it pays. True: it was the boss */
+function killFoe(r: RegionRun, f: Foe): boolean {
+  r.foes.splice(r.foes.indexOf(f), 1);
+  if (f.escort) return false;
+  const def = getEnemyDef(f.defId);
+  r.kills++;
+  r.gold +=
+    r.region.goldPerKill * (f.boss ? PROGRESS.bossGold : f.treasure ? TREASURE.goldKills : 1);
+  const roll = r.rng.next();
+  if (f.treasure) r.drops += TREASURE.drops;
+  else if (f.elite === 'golden') r.drops += ELITES.golden.drops;
+  else if (roll < def.dropRate * (f.boss ? 1 : r.region.loot.dropMult)) r.drops++;
+  if (!f.boss) return false;
+  r.bosses++;
+  r.timeLeft += TIME_BONUS.boss;
+  // Its escorts leave with it
+  r.foes = [];
+  return true;
+}
+
+function setStatus(f: Foe, st: Status): void {
+  f.statuses.set(st, STATUS.duration);
+  if (st === 'frozen') f.stun = Math.max(f.stun, STATUS.frozenSlowSeconds);
+}
+
+function guardStops(f: Foe, dmg: number): boolean {
+  const def = getEnemyDef(f.defId);
+  return (
+    def.ability === 'damageThreshold' &&
+    f.guardBroken <= 0 &&
+    dmg < (def.threshold ?? BOSS.ironKnightThreshold)
+  );
+}
+
+function hurt(f: Foe, dmg: number): void {
+  f.hp -= dmg;
+  const def = getEnemyDef(f.defId);
+  if (def.ability === 'enrage' && !f.enraged && f.hp > 0 && f.hp < f.maxHp * BOSS.enrageAt) {
+    f.enraged = true;
+    f.interval *= BOSS.enrageInterval;
+    f.atk *= BOSS.enrageAtk;
+  }
+}
+
+/** After kills: bring on who comes next, and a boss's relics */
+function settle(s: TraceState, r: RegionRun, bossKilled: boolean): void {
+  if (r.foes.length === 0) nextFoes(r);
+  if (bossKilled) offerRelics(s);
+}
+
+/**
+ * A firing's damage against the group: the front enemy first, the rest carries on behind it.
+ * Statuses count once per firing: each enemy it reaches is read once (a combo uses its status up),
+ * and the weapon's own status goes on the enemy the firing stops at
+ */
+function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): FoeView {
+  const element = weapon.element ?? 'physical';
   const killed: string[] = [];
+  const combos: string[] = [];
   let blocked = false;
   let bossKilled = false;
   let left = damage;
   while (left > 0 && r.foes.length) {
     const f = r.foes[0]!;
     const def = getEnemyDef(f.defId);
-    const mult = (r.region.resist?.[element] ?? 1) * (def.resist?.[element] ?? 1);
+    const combo = findCombo(weapon.element, f.statuses);
+    const comboMult = combo?.mult ?? (f.statuses.size > 0 ? STATUS.exposedMult : 1);
+    if (combo) {
+      f.statuses.delete(combo.status);
+      combos.push(combo.label);
+      if (combo.name === 'purify')
+        s.heroHp = Math.min(s.heroMax, s.heroHp + s.heroMax * LIGHT_DARK.purifyHeal);
+      else if (combo.name === 'seal') f.stun = Math.max(f.stun, LIGHT_DARK.sealSeconds);
+      else if (combo.name === 'shatter' && def.ability === 'damageThreshold')
+        f.guardBroken = BOSS.guardBreakSeconds;
+    }
+    const mult = (r.region.resist?.[element] ?? 1) * (def.resist?.[element] ?? 1) * comboMult;
     const eff = left * mult;
-    if (def.ability === 'damageThreshold' && eff < (def.threshold ?? BOSS.ironKnightThreshold)) {
+    if (guardStops(f, eff)) {
       blocked = true;
       break;
     }
     if (eff < f.hp) {
-      f.hp -= eff;
-      if (def.ability === 'enrage' && !f.enraged && f.hp < f.maxHp * BOSS.enrageAt) {
-        f.enraged = true;
-        f.interval *= BOSS.enrageInterval;
-        f.atk *= BOSS.enrageAtk;
+      hurt(f, eff);
+      if (weapon.applies) {
+        setStatus(f, weapon.applies);
+        if (weapon.applies === 'poison') {
+          f.poisonDps = Math.max(f.poisonDps, eff * POISON.dpsRatio);
+          f.poisonLayers = Math.max(1, f.poisonLayers);
+        }
+      }
+      if (weapon.appliesAll) for (const st of ['wet', 'oil', 'frozen'] as const) setStatus(f, st);
+      // Wind on a poisoned enemy: one more layer, or the burst when it is full
+      const until = f.statuses.get('poison');
+      if (element === 'wind' && until !== undefined && f.poisonDps > 0) {
+        if (f.poisonLayers < POISON.maxLayers) {
+          f.poisonLayers++;
+          setStatus(f, 'poison');
+        } else {
+          hurt(f, f.poisonDps * f.poisonLayers * until * POISON.burstMult);
+          f.statuses.delete('poison');
+          f.poisonDps = 0;
+          f.poisonLayers = 0;
+          combos.push(POISON.burstLabel);
+          if (f.hp <= 0) {
+            killed.push(f.defId);
+            if (killFoe(r, f)) bossKilled = true;
+          }
+        }
       }
       break;
     }
     left -= f.hp / mult;
-    r.foes.shift();
     killed.push(f.defId);
-    if (f.escort) continue;
-    r.kills++;
-    r.gold += r.region.goldPerKill * (f.boss ? PROGRESS.bossGold : 1);
-    if (r.rng.next() < def.dropRate * (f.boss ? 1 : r.region.loot.dropMult)) r.drops++;
-    if (f.boss) {
-      bossKilled = true;
-      r.bosses++;
-      r.timeLeft += TIME_BONUS.boss;
-      // Its escorts leave with it
-      r.foes = [];
-    }
+    if (killFoe(r, f)) bossKilled = true;
   }
   // The next group only comes once this one is gone: what is left of the firing is lost
-  if (r.foes.length === 0) nextFoes(r);
-  if (bossKilled) offerRelics(s);
-  const f = r.foes[0];
-  return {
-    loop: r.loop,
-    front: f ? { defId: f.defId, hp: f.hp, maxHp: f.maxHp, boss: f.boss } : null,
-    count: r.foes.length,
-    killed,
-    blocked,
-    bossKilled,
-  };
+  settle(s, r, bossKilled);
+  return viewOf(r, { killed, combos, blocked, bossKilled });
+}
+
+/** Use a consumable's effect. False: this battle has no use for it (or nothing to use it on) */
+export function traceConsume(s: TraceState, effect: ConsumableEffect): boolean {
+  const r = s.run;
+  if (!r || s.over || s.offer) return false;
+  switch (effect) {
+    case 'heal':
+      s.heroHp = Math.min(s.heroMax, s.heroHp + CONSUMABLE.healAmount);
+      return true;
+    case 'addTime':
+      r.timeLeft += CONSUMABLE.timeSandSeconds;
+      return true;
+    case 'timeStop':
+      r.stopLeft = CONSUMABLE.timeStopDuration;
+      return true;
+    case 'oilAll':
+    case 'wetAll':
+      for (const f of r.foes) setStatus(f, effect === 'oilAll' ? 'oil' : 'wet');
+      return true;
+    case 'bombAll': {
+      const dmg = CONSUMABLE.bombDamage * r.attackMult;
+      let bossKilled = false;
+      for (const f of r.foes.slice()) {
+        if (!r.foes.includes(f) || guardStops(f, dmg)) continue;
+        hurt(f, dmg);
+        if (f.hp <= 0 && killFoe(r, f)) bossKilled = true;
+      }
+      settle(s, r, bossKilled);
+      return true;
+    }
+    default:
+      return false;
+  }
 }
 
 /** Enemies that reach the hero: the front two, and the back row */
@@ -474,6 +683,11 @@ function attackers(r: RegionRun): Foe[] {
 
 function regionTick(s: TraceState, r: RegionRun, dt: number): EnemyHit[] {
   const out: EnemyHit[] = [];
+  // Stopped time: nothing moves, the timer included
+  const stopped = Math.min(r.stopLeft, dt);
+  r.stopLeft -= stopped;
+  dt -= stopped;
+  if (dt <= 0) return out;
   r.timeLeft -= dt;
   if (r.timeLeft <= 0) {
     r.timeLeft = 0;
@@ -495,11 +709,42 @@ function regionTick(s: TraceState, r: RegionRun, dt: number): EnemyHit[] {
       }
     }
   }
+  // Statuses run down; poison bites; the goblin's patience runs out
+  let bossKilled = false;
+  for (const f of r.foes.slice()) {
+    if (!r.foes.includes(f)) continue;
+    if (f.poisonDps > 0 && f.statuses.has('poison')) hurt(f, f.poisonDps * f.poisonLayers * dt);
+    for (const [st, left] of f.statuses) {
+      if (left > dt) f.statuses.set(st, left - dt);
+      else {
+        f.statuses.delete(st);
+        if (st === 'poison') {
+          f.poisonDps = 0;
+          f.poisonLayers = 0;
+        }
+      }
+    }
+    f.guardBroken = Math.max(0, f.guardBroken - dt);
+    if (f.hp <= 0) {
+      if (killFoe(r, f)) bossKilled = true;
+    } else if (f.treasure) {
+      f.fleeLeft -= dt;
+      if (f.fleeLeft <= 0) r.foes.splice(r.foes.indexOf(f), 1);
+    }
+  }
+  settle(s, r, bossKilled);
+  if (s.offer) return out;
   for (const f of attackers(r)) {
+    if (f.stun > 0) {
+      f.stun -= dt;
+      continue;
+    }
     f.clock -= dt;
     while (f.clock <= 0 && !s.over) {
       f.clock += f.interval;
-      const damage = Math.round(f.atk);
+      const damage = Math.round(
+        f.atk * (f.statuses.has('bound') ? 1 - LIGHT_DARK.boundAtkDown : 1),
+      );
       const blocked = Math.min(s.shield, damage);
       s.shield -= blocked;
       s.heroHp = Math.max(0, s.heroHp - (damage - blocked));
@@ -695,7 +940,7 @@ function fire(
   let kills = 0;
   let foes: FoeView | undefined;
   if (s.run) {
-    foes = hitFoes(s, s.run, damage, getItemDef(defId).element ?? 'physical');
+    foes = hitFoes(s, s.run, damage, getItemDef(defId));
     kills = foes.killed.length;
   } else {
     s.enemyHp -= damage;

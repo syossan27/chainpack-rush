@@ -9,6 +9,7 @@ import {
   reachableTechniques,
   takeRelic,
   traceCandidates,
+  traceConsume,
   traceFire,
   traceTick,
   type TraceState,
@@ -324,6 +325,64 @@ describe('region mode', () => {
     traceTick(s, 40);
     expect(s.over).toBe(true);
     expect(r.reason).toBe('timeout');
+  });
+
+  it('reads statuses once per firing: oil then fire explodes, and the status is used up', () => {
+    const set = [gear('oil_bottle'), gear('torch'), gear('sword'), gear('dagger'), gear('bow')];
+    const s = newRegionTrace(1, set, 'grassland', HERO);
+    s.cells = QUIET.flat().map((slot, i) => ({ id: 1000 + i, slot, boosts: [] }));
+    s.made = 2000;
+    const r = s.run!;
+    const f = r.foes[0]!;
+    f.hp = f.maxHp = 1e6;
+    f.clock = 1e9;
+    traceFire(s, [4 * W]); // the oil bottle (slot 0)
+    expect([...f.statuses.keys()]).toEqual(['oil']);
+    const before = f.hp;
+    const torch = s.cells.findIndex((p) => p.slot === 1);
+    const w = traceFire(s, [torch])![0]!;
+    expect(w.foes!.combos).toHaveLength(1);
+    expect(before - f.hp).toBeCloseTo(w.damage * 2, 5);
+    expect(f.statuses.has('oil')).toBe(false);
+  });
+
+  it('poison bites between firings and can finish an enemy', () => {
+    const set = [gear('poison_dagger'), gear('sword'), gear('dagger'), gear('bow')];
+    const s = newRegionTrace(1, set, 'grassland', HERO);
+    s.cells = QUIET.flat().map((slot, i) => ({ id: 1000 + i, slot, boosts: [] }));
+    s.made = 2000;
+    const r = s.run!;
+    r.foes.forEach((x) => (x.clock = 1e9));
+    const f = r.foes[0]!;
+    const w = traceFire(s, [4 * W])![0]!;
+    if (r.foes[0] !== f) return; // the dagger alone beat it: nothing to poison
+    expect(f.statuses.has('poison')).toBe(true);
+    expect(f.poisonDps).toBeGreaterThan(0);
+    const kills = r.kills;
+    f.hp = 0.001;
+    traceTick(s, 0.1);
+    expect(r.kills).toBe(kills + 1);
+    expect(w.foes!.front!.statuses).toEqual(['poison']);
+  });
+
+  it('uses consumables: a bomb hits everyone, stopped time holds the timer', () => {
+    const s = region();
+    const r = s.run!;
+    r.foes.forEach((f) => {
+      f.hp = 1;
+      f.clock = 1e9;
+    });
+    const n = r.foes.length;
+    expect(traceConsume(s, 'bombAll')).toBe(true);
+    expect(r.kills).toBe(n);
+    expect(traceConsume(s, 'rally')).toBe(false);
+    expect(traceConsume(s, 'timeStop')).toBe(true);
+    const t0 = r.timeLeft;
+    traceTick(s, 2);
+    expect(r.timeLeft).toBe(t0);
+    r.foes.forEach((f) => (f.clock = 1e9));
+    traceTick(s, 2);
+    expect(r.timeLeft).toBe(t0 - 1);
   });
 
   it('lets only the front two attack', () => {
