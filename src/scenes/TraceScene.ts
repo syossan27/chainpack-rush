@@ -149,13 +149,15 @@ export class TraceScene extends Phaser.Scene {
     this.input.on('pointerup', () => this.onUp());
     this.input.on('pointerupoutside', () => this.onUp());
 
-    if (!run || run.over) {
-      this.showPicker();
-      // Something to look at behind the picker
-      run = newTrace(1, this.pickedItems());
-    }
-    this.s = run;
+    const first = !run || run.over;
+    // With no run to go on with, the picker opens over a board that is only there to look at
+    if (first) run = newTrace(1, this.pickedItems());
+    this.s = run!;
     this.rebuild();
+    if (first) {
+      this.ended = true;
+      this.showPicker();
+    }
   }
 
   override update(_time: number, delta: number): void {
@@ -276,6 +278,24 @@ export class TraceScene extends Phaser.Scene {
         { width: 300, height: 84, skin: 'gold' },
       ),
     );
+    // A run in play can go on with the set it has
+    if (this.s && !this.s.over && !this.ended) {
+      const before = picked!.slice();
+      root.add(
+        new Button(
+          this,
+          W - 130,
+          H / 2 + 450,
+          t('閉じる'),
+          () => {
+            picked = before;
+            root.destroy();
+            this.picking = false;
+          },
+          { width: 160, height: 64, skin: 'gray', fontSize: 24 },
+        ),
+      );
+    }
   }
 
   private showTechs(): void {
