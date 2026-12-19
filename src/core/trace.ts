@@ -37,6 +37,7 @@ import { getEnemyDef } from '../data/enemies';
 import { getItemDef } from '../data/items';
 import { REGIONS, type RegionDef } from '../data/regions';
 import type { RelicId } from '../data/relics';
+import { skillValue, type SkillLevels } from '../data/traceSkills';
 import { TECHNIQUES, TECHNIQUE_MULT, type TechniqueDef } from '../data/techniques';
 import { findCombo } from './damage';
 import { rollLoop } from './layout';
@@ -159,6 +160,8 @@ export interface TraceHero {
   maxHp: number;
   attackMult: number;
   runTime: number;
+  /** The skill tree's levels (data/traceSkills.ts) */
+  skills?: SkillLevels;
 }
 
 export interface RegionRun {
@@ -236,6 +239,8 @@ export interface TraceState {
   offer: RelicId[] | null;
   /** Region mode: the real enemies (then level / enemyHp / enemyMax are not used) */
   run?: RegionRun;
+  /** Region mode: the skill tree's levels */
+  skills?: SkillLevels;
   stats: TraceStats;
 }
 
@@ -484,7 +489,7 @@ export function newRegionTrace(
     rng: new Rng(seed * 7919 + 13),
     made: 0,
     timeLeft: hero.runTime,
-    attackMult: hero.attackMult,
+    attackMult: hero.attackMult * (1 + skillValue(hero.skills, 'power')),
     summonClock: 0,
     stopLeft: 0,
     goblinDone: false,
@@ -496,8 +501,10 @@ export function newRegionTrace(
   startLoop(r);
   nextFoes(r);
   s.run = r;
-  s.heroMax = Math.round(hero.maxHp);
+  s.skills = hero.skills ?? {};
+  s.heroMax = Math.round(hero.maxHp + skillValue(hero.skills, 'vigor'));
   s.heroHp = s.heroMax;
+  s.shield = s.heroMax * skillValue(hero.skills, 'ready');
   return s;
 }
 
@@ -541,8 +548,8 @@ function killFoe(r: RegionRun, f: Foe): boolean {
   return true;
 }
 
-function setStatus(f: Foe, st: Status): void {
-  f.statuses.set(st, STATUS.duration);
+function setStatus(f: Foe, st: Status, more = 0): void {
+  f.statuses.set(st, STATUS.duration + more);
   if (st === 'frozen') f.stun = Math.max(f.stun, STATUS.frozenSlowSeconds);
 }
 
@@ -568,7 +575,9 @@ function hurt(f: Foe, dmg: number): void {
 /** After kills: bring on who comes next, and a boss's relics */
 function settle(s: TraceState, r: RegionRun, bossKilled: boolean): void {
   if (r.foes.length === 0) nextFoes(r);
-  if (bossKilled) offerRelics(s);
+  if (!bossKilled) return;
+  s.heroHp = Math.min(s.heroMax, s.heroHp + s.heroMax * skillValue(s.skills, 'rally'));
+  offerRelics(s);
 }
 
 /**
@@ -587,7 +596,12 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
     const f = r.foes[0]!;
     const def = getEnemyDef(f.defId);
     const combo = findCombo(weapon.element, f.statuses);
-    const comboMult = combo?.mult ?? (f.statuses.size > 0 ? STATUS.exposedMult : 1);
+    const linger = skillValue(s.skills, 'linger');
+    const comboMult = combo
+      ? combo.mult * (1 + skillValue(s.skills, 'combo'))
+      : f.statuses.size > 0
+        ? STATUS.exposedMult
+        : 1;
     if (combo) {
       f.statuses.delete(combo.status);
       combos.push(combo.label);
@@ -606,19 +620,20 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
     if (eff < f.hp) {
       hurt(f, eff);
       if (weapon.applies) {
-        setStatus(f, weapon.applies);
+        setStatus(f, weapon.applies, linger);
         if (weapon.applies === 'poison') {
           f.poisonDps = Math.max(f.poisonDps, eff * POISON.dpsRatio);
           f.poisonLayers = Math.max(1, f.poisonLayers);
         }
       }
-      if (weapon.appliesAll) for (const st of ['wet', 'oil', 'frozen'] as const) setStatus(f, st);
+      if (weapon.appliesAll)
+        for (const st of ['wet', 'oil', 'frozen'] as const) setStatus(f, st, linger);
       // Wind on a poisoned enemy: one more layer, or the burst when it is full
       const until = f.statuses.get('poison');
       if (element === 'wind' && until !== undefined && f.poisonDps > 0) {
         if (f.poisonLayers < POISON.maxLayers) {
           f.poisonLayers++;
-          setStatus(f, 'poison');
+          setStatus(f, 'poison', linger);
         } else {
           hurt(f, f.poisonDps * f.poisonLayers * until * POISON.burstMult);
           f.statuses.delete('poison');
@@ -819,7 +834,12 @@ function fire(
   const defId = item.defId;
   const guardGear = getItemDef(defId).kind === 'defense';
   // The hero's attack upgrades count for attack gear only, as in the main game
-  const power = basePower(item) * (guardGear ? 1 : (s.run?.attackMult ?? 1));
+  const el = getItemDef(defId).element;
+  const elemental = !guardGear && !!el && el !== 'physical' && el !== 'blunt';
+  const power =
+    basePower(item) *
+    (guardGear ? 1 : (s.run?.attackMult ?? 1)) *
+    (elemental ? 1 + skillValue(s.skills, 'element') : 1);
 
   // Techniques: the weapons of the last three traces. A cascade can finish one but never breaks one
   let tech: TechniqueDef | undefined;
@@ -831,7 +851,12 @@ function fire(
     tech = matchTechnique([...s.history, defId]);
     if (tech) s.history = [];
   }
-  const all = (kind === 'cascade' ? TRACE.cascadeMult : 1) * (tech ? TECHNIQUE_MULT : 1);
+  const all =
+    (kind === 'cascade' ? TRACE.cascadeMult * (1 + skillValue(s.skills, 'cascade')) : 1) *
+    (kind === 'trace' && cells.length >= TRACE.relic.fistMin
+      ? 1 + skillValue(s.skills, 'long')
+      : 1) *
+    (tech ? TECHNIQUE_MULT + skillValue(s.skills, 'finisher') : 1);
 
   // Relics pay for how the path was traced
   const R = TRACE.relic;
@@ -935,7 +960,10 @@ function fire(
   s.cells = next;
 
   // The numbers
-  s.shield = Math.min(s.heroMax * TRACE.shieldCap, s.shield + guard);
+  s.shield = Math.min(
+    s.heroMax * (TRACE.shieldCap + skillValue(s.skills, 'bulwark')),
+    s.shield + guard,
+  );
   s.best = Math.max(s.best, damage);
   let kills = 0;
   let foes: FoeView | undefined;
@@ -1011,7 +1039,8 @@ function cascadeGroup(s: TraceState, fresh: ReadonlySet<number>): number[] | nul
     if (!fresh.has(p.id) || done.has(cell)) return;
     const g = groupAt(s, cell);
     for (const c of g) done.add(c);
-    if (g.length >= TRACE.cascadeMin && (!best || g.length > best.length)) best = g;
+    const min = TRACE.cascadeMin - skillValue(s.skills, 'crumble');
+    if (g.length >= min && (!best || g.length > best.length)) best = g;
   });
   return best;
 }

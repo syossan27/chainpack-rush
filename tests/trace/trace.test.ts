@@ -17,6 +17,7 @@ import {
 import type { Dir, ItemInstance } from '../../src/core/types';
 import { basePower } from '../../src/core/yaku';
 import { TECHNIQUE_MULT } from '../../src/data/techniques';
+import { SKILLS, buySkill, skillBlock, skillSpent } from '../../src/data/traceSkills';
 
 const gear = (defId: string, exits: Dir[] = [], uid = defId): ItemInstance => ({
   uid,
@@ -394,6 +395,38 @@ describe('region mode', () => {
       f.atk = 1;
     });
     expect(traceTick(s, 0.2)).toHaveLength(2);
+  });
+});
+
+describe('the skill tree', () => {
+  it('opens a skill only after the one above it, and charges 1, 2, 3 …', () => {
+    expect(skillBlock({}, 9, 'long')).toBe('locked');
+    expect(skillBlock({}, 0, 'power')).toBe('points');
+    let lv = buySkill({}, 1, 'power')!;
+    expect(buySkill(lv, 1, 'power')).toBeNull(); // the second level costs 2
+    lv = buySkill(lv, 2, 'power')!;
+    expect(skillSpent(lv)).toBe(3);
+    expect(skillBlock(lv, 9, 'long')).toBeNull();
+    const full = Object.fromEntries(SKILLS.map((d) => [d.id, d.max]));
+    expect(SKILLS.every((d) => skillBlock(full, 999, d.id) === 'max')).toBe(true);
+  });
+
+  it('changes the run: more HP, a shield to start with, harder hits', () => {
+    const hero = { maxHp: 100, attackMult: 1, runTime: 30 };
+    const plain = newRegionTrace(1, SET, 'grassland', hero);
+    const grown = newRegionTrace(1, SET, 'grassland', {
+      ...hero,
+      skills: { power: 2, vigor: 1, ready: 1 },
+    });
+    expect(grown.heroMax).toBe(120);
+    expect(grown.shield).toBe(12);
+    for (const s of [plain, grown]) {
+      s.cells = QUIET.flat().map((slot, i) => ({ id: 1000 + i, slot, boosts: [] }));
+      s.run!.foes[0]!.hp = s.run!.foes[0]!.maxHp = 1e6;
+    }
+    const a = traceFire(plain, [4 * W])![0]!.damage;
+    const b = traceFire(grown, [4 * W])![0]!.damage;
+    expect(b).toBe(Math.round(a * 1.2));
   });
 });
 

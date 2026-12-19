@@ -3,7 +3,7 @@
 // The save is read (to offer the player's gear for the set) and never changed (see src/core/trace.ts)
 import Phaser from 'phaser';
 import { sfx, sfxChainStep } from '../audio/sfx';
-import { heroStats } from '../core/economy';
+import { heroFrom } from '../core/economy';
 import { boardUids } from '../core/stack';
 import {
   TRACE,
@@ -28,6 +28,18 @@ import { getEnemyDef } from '../data/enemies';
 import { STATUS_NAMES, getItemDef } from '../data/items';
 import { REGIONS } from '../data/regions';
 import { getRelic, type RelicId } from '../data/relics';
+import {
+  SKILLS,
+  SKILL_BRANCHES,
+  buySkill,
+  skillBlock,
+  skillCost,
+  skillLevel,
+  skillSpent,
+  type SkillBranch,
+  type SkillDef,
+  type SkillLevels,
+} from '../data/traceSkills';
 import { getTechnique } from '../data/techniques';
 import { t } from '../i18n';
 import { hapticLight, hapticMedium } from '../platform/haptics';
@@ -50,6 +62,54 @@ let bestLevel = 1;
 let regionId: string | null = REGIONS[0]!.id;
 /** Consumables used in the run in play (the save keeps them: the trial only reads it) */
 let usedItems = new Set<string>();
+
+/**
+ * The skill tree's points and levels. Kept apart from the save (the trial never writes the save),
+ * under its own key, so that it grows over many sessions
+ */
+const SKILL_KEY = 'bp30.trial.traceSkills.v1';
+let tree: { points: number; levels: SkillLevels } | null = null;
+
+function skillTree(): { points: number; levels: SkillLevels } {
+  if (tree) return tree;
+  tree = { points: 0, levels: {} };
+  try {
+    const raw = JSON.parse(localStorage.getItem(SKILL_KEY) ?? 'null') as unknown;
+    if (raw && typeof raw === 'object') {
+      const o = raw as { points?: unknown; levels?: unknown };
+      if (typeof o.points === 'number' && o.points >= 0) tree.points = Math.floor(o.points);
+      if (o.levels && typeof o.levels === 'object')
+        for (const d of SKILLS) {
+          const v = (o.levels as Record<string, unknown>)[d.id];
+          if (typeof v === 'number' && v > 0) tree.levels[d.id] = Math.min(d.max, Math.floor(v));
+        }
+      // Never more spent than earned
+      if (skillSpent(tree.levels) > tree.points) tree.levels = {};
+    }
+  } catch {
+    // No storage: the tree lasts while the app is open
+  }
+  return tree;
+}
+
+function saveSkillTree(): void {
+  try {
+    localStorage.setItem(SKILL_KEY, JSON.stringify(skillTree()));
+  } catch {
+    // See skillTree
+  }
+}
+
+function skillText(d: SkillDef, level: number): string {
+  const v = d.value * Math.max(1, level);
+  return t(d.text, { v: d.percent ? Math.round(v * 100) : v });
+}
+
+const BRANCH_NAME: Record<SkillBranch, () => string> = {
+  attack: () => t('攻めの枝'),
+  guard: () => t('守りの枝'),
+  craft: () => t('技の枝'),
+};
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const cx = (cell: number) => LEFT + (cell % TRACE.board.w) * CELL + CELL / 2;
@@ -244,7 +304,11 @@ export class TraceScene extends Phaser.Scene {
   private start(): void {
     const seed = (Date.now() % 100000) + 1;
     run = regionId
-      ? newRegionTrace(seed, this.pickedItems(), regionId, heroStats(getSave()))
+      ? // The star rewards are gone here: the skill tree stands in for them
+        newRegionTrace(seed, this.pickedItems(), regionId, {
+          ...heroFrom(getSave().upgrades, 0),
+          skills: skillTree().levels,
+        })
       : newTrace(seed, this.pickedItems());
     this.s = run;
     usedItems = new Set();
@@ -356,6 +420,14 @@ export class TraceScene extends Phaser.Scene {
         { width: 300, height: 84, skin: 'gold' },
       ),
     );
+    root.add(
+      new Button(this, 120, H / 2 + 450, t('スキル'), () => this.showSkills(), {
+        width: 160,
+        height: 64,
+        skin: 'blue',
+        fontSize: 24,
+      }),
+    );
     // A run in play can go on with the set it has
     if (this.s && !this.s.over && !this.ended) {
       const before = picked!.slice();
@@ -426,6 +498,148 @@ export class TraceScene extends Phaser.Scene {
         { width: 240, height: 72, skin: 'gray' },
       ),
     );
+  }
+
+  /** The skill tree: three branches, bought with the points bosses give. Opens over anything */
+  private showSkills(): void {
+    const root = this.add.container(0, 0).setDepth(3000);
+    const body = this.add.container(0, 0);
+    let chosen: SkillDef = SKILLS[0]!;
+    const draw = () => {
+      body.removeAll(true);
+      const tr = skillTree();
+      const free = tr.points - skillSpent(tr.levels);
+      body.add(
+        this.add
+          .text(
+            W / 2,
+            H / 2 - 440,
+            t('スキルポイント {n}', { n: free }),
+            textStyle(30, COLORS.gold),
+          )
+          .setOrigin(0.5),
+      );
+      SKILL_BRANCHES.forEach((b, col) => {
+        const x = 130 + col * 230;
+        body.add(
+          this.add
+            .text(x, H / 2 - 384, BRANCH_NAME[b](), textStyle(24, COLORS.textDim))
+            .setOrigin(0.5),
+        );
+        SKILLS.filter((d) => d.branch === b).forEach((d, row) => {
+          const y = H / 2 - 300 + row * 124;
+          const lv = skillLevel(tr.levels, d.id);
+          const block = skillBlock(tr.levels, free, d.id);
+          const card = panel(this, x, y, 214, 110, 'inset');
+          card.setAlpha(block === 'locked' ? 0.45 : 1);
+          body.add(card);
+          if (d === chosen) {
+            const g = this.add.graphics();
+            g.lineStyle(5, 0xffd84a, 1).strokeRoundedRect(x - 107, y - 55, 214, 110, 10);
+            body.add(g);
+          }
+          body.add(
+            fitText(
+              this.add
+                .text(x, y - 22, t(d.name), textStyle(24, lv > 0 ? COLORS.gold : COLORS.text))
+                .setOrigin(0.5),
+              196,
+            ),
+          );
+          body.add(
+            this.add
+              .text(x, y + 20, `${lv} / ${d.max}`, textStyle(22, COLORS.textDim))
+              .setOrigin(0.5),
+          );
+          const zone = this.add.zone(x, y, 214, 110).setInteractive();
+          zone.on('pointerup', () => {
+            chosen = d;
+            hapticLight();
+            draw();
+          });
+          body.add(zone);
+        });
+      });
+      // The chosen skill: what the next level gives, and the way to it
+      const lv = skillLevel(tr.levels, chosen.id);
+      const block = skillBlock(tr.levels, free, chosen.id);
+      body.add(
+        fitText(
+          this.add
+            .text(
+              W / 2,
+              H / 2 + 222,
+              skillText(chosen, Math.min(chosen.max, lv + 1)),
+              textStyle(24),
+            )
+            .setOrigin(0.5),
+          W - 110,
+        ),
+      );
+      const label =
+        block === 'max'
+          ? t('最大')
+          : block === 'locked'
+            ? t('上のスキルが先')
+            : t('覚える（{n}ポイント）', { n: skillCost(tr.levels, chosen.id) });
+      const buy = new Button(
+        this,
+        W / 2,
+        H / 2 + 300,
+        label,
+        () => {
+          const next = buySkill(tr.levels, free, chosen.id);
+          if (!next) return;
+          tr.levels = next;
+          saveSkillTree();
+          sfx('openLegend');
+          hapticMedium();
+          draw();
+        },
+        { width: 380, height: 76, skin: block ? 'gray' : 'gold', fontSize: 26 },
+      );
+      body.add(buy);
+    };
+    root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.8).setInteractive());
+    root.add(panel(this, W / 2, H / 2, W - 30, 1060, 'panel'));
+    root.add(ribbon(this, W / 2, H / 2 - 500, t('スキル')));
+    root.add(body);
+    root.add(
+      fitText(
+        this.add
+          .text(
+            W / 2,
+            H / 2 + 372,
+            t('ボスを倒すたびに1ポイント。次の出撃から効く'),
+            textStyle(20, COLORS.textDim),
+          )
+          .setOrigin(0.5),
+        W - 110,
+      ),
+    );
+    root.add(
+      new Button(
+        this,
+        200,
+        H / 2 + 450,
+        t('振り直す'),
+        () => {
+          skillTree().levels = {};
+          saveSkillTree();
+          draw();
+        },
+        { width: 220, height: 68, skin: 'gray', fontSize: 24 },
+      ),
+    );
+    root.add(
+      new Button(this, W - 200, H / 2 + 450, t('閉じる'), () => root.destroy(), {
+        width: 220,
+        height: 68,
+        skin: 'gray',
+        fontSize: 24,
+      }),
+    );
+    draw();
   }
 
   /** The relics on offer (pick one or pass), or the ones held (to read) */
@@ -899,6 +1113,21 @@ export class TraceScene extends Phaser.Scene {
     root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive());
     root.add(panel(this, W / 2, H / 2, W - 100, 520, 'panel'));
     const r = this.s.run;
+    if (r && r.bosses > 0) {
+      skillTree().points += r.bosses;
+      saveSkillTree();
+    }
+    if (r)
+      root.add(
+        this.add
+          .text(
+            W / 2,
+            H / 2 + 44,
+            t('スキルポイント +{n}', { n: r.bosses }),
+            textStyle(24, COLORS.gold),
+          )
+          .setOrigin(0.5),
+      );
     root.add(
       ribbon(this, W / 2, H / 2 - 210, r?.reason === 'timeout' ? t('時間切れ！') : t('力尽きた')),
     );
@@ -955,15 +1184,23 @@ export class TraceScene extends Phaser.Scene {
     root.add(
       new Button(
         this,
-        W / 2,
+        W / 2 + 130,
         H / 2 + 196,
         t('セットを選ぶ'),
         () => {
           root.destroy();
           this.showPicker();
         },
-        { width: 300, height: 64, skin: 'gray', fontSize: 24 },
+        { width: 240, height: 64, skin: 'gray', fontSize: 24 },
       ),
+    );
+    root.add(
+      new Button(this, W / 2 - 130, H / 2 + 196, t('スキル'), () => this.showSkills(), {
+        width: 240,
+        height: 64,
+        skin: 'blue',
+        fontSize: 24,
+      }),
     );
   }
 }
