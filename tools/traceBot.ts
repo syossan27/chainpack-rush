@@ -11,6 +11,8 @@ if (process.env.CASCADE_MULT)
   (TRACE as { cascadeMult: number }).cascadeMult = Number(process.env.CASCADE_MULT);
 
 if (process.env.DIAGONAL) (TRACE as { diagonal: boolean }).diagonal = process.env.DIAGONAL === '1';
+if (process.env.MOVED)
+  (TRACE as { cascadeMoved: boolean }).cascadeMoved = process.env.MOVED === '1';
 const ALL: readonly Dir[] = ['up', 'right', 'down', 'left'];
 
 function gear(defId: string, rng: Rng, exits = 2): ItemInstance {

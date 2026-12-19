@@ -21,8 +21,10 @@ export const TRACE = {
   /** The i-th piece of a firing (from 0) hits for ×growth^i */
   growth: 1.2,
   /** A group this big that holds a newly fallen piece fires by itself */
-  cascadeMin: 5,
+  cascadeMin: 4,
   cascadeMult: 1,
+  /** A piece that only slid down also sets a group off (not just a new one) */
+  cascadeMoved: false,
   /** Boosts one piece can hold; more are lost */
   boostMax: 3,
   /** Element / guard boost: this share of the giver's power; power boost: this much more damage */
@@ -347,13 +349,14 @@ function fire(
     const kept: TracePiece[] = [];
     for (let y = h - 1; y >= 0; y--) if (!gone.has(y * w + x)) kept.push(s.cells[y * w + x]!);
     for (let i = 0; i < h; i++) {
+      const cell = (h - 1 - i) * w + x;
       let p = kept[i];
       if (!p) {
         p = roll(s);
         born.add(p.id);
         fresh.add(p.id);
-      }
-      next[(h - 1 - i) * w + x] = p;
+      } else if (TRACE.cascadeMoved && s.cells[cell] !== p) fresh.add(p.id);
+      next[cell] = p;
     }
   }
   s.cells = next;
