@@ -325,8 +325,6 @@ export const DATA: Dict = {
     'Guarda o dano que você recebe e, quando uma corrente passa por aqui, devolve tudo de uma vez ao inimigo da frente (mais forte no fim da corrente e com raridade maior). +18 de Defesa.',
   'カウンター！': 'Contra-ataque!',
   号令: 'Grito de Guerra',
-  '足元のゲージを即満タンにし、次の起点を今すぐ発火。連鎖中は使えない。':
-    'Enche na hora a barra aos pés do herói e dispara a próxima Origem. Não pode ser usado durante uma corrente.',
   時止め: 'Parar o Tempo',
   '3秒間、敵の行動を止める。': 'Paralisa todos os inimigos por 3 segundos.',
   油の大樽: 'Barril de Óleo',
@@ -339,7 +337,6 @@ export const DATA: Dict = {
   '画面内の全敵に60ダメージ（攻撃倍率の強化が乗る）。':
     'Causa 60 de dano em todos os inimigos na tela (aumenta com a melhoria Multiplicador de Ataque).',
   幸運の硬貨: 'Moeda da Sorte',
-  '8秒間、会心率+30%。': 'Taxa crítica +30% por 8 segundos.',
   回復薬: 'Poção de Cura',
   'HPを40回復。': 'Recupera 40 de HP.',
   物理: 'Físico',
@@ -483,6 +480,10 @@ export const DATA: Dict = {
   コウモリを次々に5体まで呼ぶ: 'Chama Morcegos sem parar, até 5',
   '毎秒HPが回復する（長くなぞって一気に削る）':
     'Recupera HP a cada segundo (trace longo para acabar com ele de uma vez)',
+  '次のなぞりは、盤面にある同じ武器をぜんぶ巻き込んで発火する。':
+    'Seu próximo traço puxa todas as armas iguais do tabuleiro e dispara todas.',
+  '8秒間、落ちてくる駒がすべて強化つきになる。':
+    'Por 8 segundos, todas as peças que caem já vêm fortalecidas.',
   二度鳴りの鈴: 'Sino do Eco',
   鈴: 'Si',
   '2回攻撃する': 'Ataca 2 vezes',

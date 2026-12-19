@@ -5,8 +5,8 @@ import Phaser from 'phaser';
 import { COMBOS, POISON, RARITY, STATUS } from '../config/balance';
 import { heroStats, sellable, sellPrice, toggleLock } from '../core/economy';
 import { basePower } from '../core/power';
-import { TRACE } from '../core/trace';
-import type { Dir, ItemInstance } from '../core/types';
+import { TRACE, gearWeight } from '../core/trace';
+import type { Dir, ItemDef, ItemInstance } from '../core/types';
 import { k, t } from '../i18n';
 import { getSave, persist } from '../platform/store';
 import type { IconName } from './kit/icons';
@@ -101,11 +101,51 @@ export function describeItem(it: ItemInstance): string[] {
   } else if (def.kind === 'defense') {
     lines.push(t('なぞると盾 +{n}', { n: Math.round(basePower(it)) }));
   }
+  lines.push(...gearTraits(def));
   // What the old battle said about a piece no longer holds: only consumables keep their text
   if (def.kind === 'consumable') lines.push(t(def.description, itemDescVars(def)));
   if (it.rerollCount > 0) lines.push(t('付け直し {n}回', { n: it.rerollCount }));
   if (sellable(getSave(), it)) lines.push(t('売却 {price}G', { price: sellPrice(it) }));
   return lines;
+}
+
+/** What a kind of gear does in the battle besides its numbers (core/trace.ts: TRACE.gear) */
+export function gearTraits(def: ItemDef): string[] {
+  const G = TRACE.gear;
+  const pct = (v: number) => Math.round(v * 100);
+  const out: string[] = [];
+  if (def.kind === 'consumable') return out;
+  if (def.pierce)
+    out.push(
+      t('敵を倒した余りのダメージは、×{x} になって後ろへ抜ける', { x: G.pierce[def.pierce] ?? 1 }),
+    );
+  if (def.area === 'sweep') out.push(t('前の2体に同じダメージ'));
+  if (def.area === 'splash') out.push(t('後ろの1体にも{pct}%のダメージ', { pct: pct(G.splash) }));
+  if (def.area === 'all') out.push(t('群れの全員に{pct}%ずつのダメージ', { pct: pct(G.all) }));
+  if ((def.hits ?? 1) > 1) out.push(t('この駒は2個分に数え、倍率は1つ先から始まる'));
+  const weight = gearWeight(def);
+  if (weight === 'heavy')
+    out.push(
+      t('{n}個以上の発火は ×{long}、それより短いと ×{short}', {
+        n: G.heavyMin,
+        long: G.heavyLong,
+        short: G.heavyShort,
+      }),
+    );
+  if (weight === 'light') out.push(t('なぞったあと、敵と時間が{s}秒止まる', { s: G.lightStop }));
+  if (def.critBonus) out.push(t('ななめにつないだ駒は ×{x}', { x: G.holyDiag }));
+  if (def.lifesteal) out.push(t('与えたダメージの{pct}%だけHPを回復', { pct: pct(def.lifesteal) }));
+  if (def.bossMult) out.push(t('ボスへのダメージ ×{x}', { x: def.bossMult }));
+  if (def.counter) out.push(t('受けたダメージをためて、発火すると前の敵へ返す'));
+  if (def.riseTo)
+    out.push(
+      t('セットにあると、勝手に発火するたびにダメージ +{pct}%（最大 +{max}%）', {
+        pct: pct(G.rise),
+        max: pct(G.rise * G.riseMax),
+      }),
+    );
+  if (def.guardAll) out.push(t('発火から{s}秒、盾が攻撃を受けても減らない', { s: G.ward }));
+  return out;
 }
 
 export interface DetailAction {
@@ -302,7 +342,7 @@ export function showItemDetail(
   }
 
   // 状態とコンボ
-  const combos: string[] = [];
+  const combos: string[] = gearTraits(def);
   if (def.applies) {
     const partner = COMBOS.find((c) => c.status === def.applies);
     const status = t(STATUS_NAMES[def.applies]!);

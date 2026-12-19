@@ -473,6 +473,42 @@ export const UI: Dict = {
   '盾 {n}': 'Escudo {n}',
   なぞった順: 'Trazadas',
   'れんさ ×{n}': 'Cadena ×{n}',
+  '体験おわり！': '¡Fin de la demo!',
+  '借りた伝説の装備は、お返ししたよ\n（体験なので戦利品はなし）':
+    'El equipo legendario prestado ya fue devuelto.\n(Era una demo, así que no hay botín.)',
+  自分で出撃: '¡Tu turno!',
+  'これが、いちばん強い姿の力！\n最大{step}個なぞって、{damage}ダメージ！':
+    '¡Ese es el poder de tu forma más fuerte!\n¡Hasta {step} piezas trazadas y {damage} de daño!',
+  'ここからは自分の装備で冒険しよう。\n装備とスキルを集めて、いつかこの姿に！\n「自分で出撃」を押してね':
+    'A partir de ahora, explora con tu propio equipo. Reúne equipo y habilidades, ¡y algún día serás así de fuerte! Toca "¡Tu turno!".',
+  '最初の出撃は、伝説の装備を借りた体験だよ。\nスキルも強化もぜんぶそろった、\nいちばん強い姿で戦ってみよう！':
+    'Tu primera expedición es una demo con equipo legendario prestado.\n¡Lucha con tu forma más fuerte, con todas las habilidades y mejoras!',
+  '残り時間。0になるか、HPがなくなると終わり': 'Tiempo restante. Se acaba al llegar a 0 o sin HP',
+  '再開する（HP全回復・+{sec}秒）': 'Revivir (HP completo, +{sec} s)',
+  '▶ 広告を見て再開（HP全回復・+{sec}秒）': '▶ Ver anuncio y revivir (HP completo, +{sec} s)',
+  '復活！': '¡Revivido!',
+  あきらめる: 'Rendirse',
+  '1回のランで1回だけ再開できます': 'Puedes revivir una vez por expedición',
+  '敵を倒した余りのダメージは、×{x} になって後ろへ抜ける':
+    'El daño que sobra al derrotar a un enemigo pasa a los de detrás con ×{x}',
+  前の2体に同じダメージ: 'Los 2 enemigos de delante reciben el mismo daño',
+  '後ろの1体にも{pct}%のダメージ': 'El enemigo de detrás también recibe un {pct}% del daño',
+  '群れの全員に{pct}%ずつのダメージ': 'Cada enemigo del grupo recibe un {pct}% del daño',
+  'この駒は2個分に数え、倍率は1つ先から始まる':
+    'Esta pieza cuenta como 2 y su multiplicador empieza un paso más adelante',
+  '{n}個以上の発火は ×{long}、それより短いと ×{short}':
+    'Activar {n} piezas o más: ×{long}; menos: ×{short}',
+  'なぞったあと、敵と時間が{s}秒止まる':
+    'Tras trazarla, los enemigos y el tiempo se detienen {s} s',
+  'ななめにつないだ駒は ×{x}': 'Piezas unidas en diagonal: ×{x}',
+  '与えたダメージの{pct}%だけHPを回復': 'Recupera HP igual al {pct}% del daño infligido',
+  'ボスへのダメージ ×{x}': 'Daño a jefes ×{x}',
+  '受けたダメージをためて、発火すると前の敵へ返す':
+    'Acumula el daño recibido y lo devuelve al enemigo de delante al activarse',
+  'セットにあると、勝手に発火するたびにダメージ +{pct}%（最大 +{max}%）':
+    'En tu conjunto: daño +{pct}% por cada activación automática (máx. +{max}%)',
+  '発火から{s}秒、盾が攻撃を受けても減らない':
+    'Durante {s} s tras activarse, el escudo no baja al recibir ataques',
   '最大なぞり {step}個・最大ダメージ {damage}': 'Trazo máx. {step} · Daño máx. {damage}',
   '・同じ装備・同じレアリティを3つ集めると、鍛冶屋の「合成」（倉庫の詳細カードからも）で1つ上のレアリティを狙えます。成功率はコモン→レア80%（20G）、レア→エピック50%（100G）、エピック→レジェンド25%（500G）。失敗すると、材料と同じレアリティのランダムな装備が1つ手に入ります。矢印の向きは新しく決まります。':
     '• Junta 3 del mismo objeto con la misma rareza y usa "Fusionar" en la Herrería (o en su ficha de detalles del Almacén) para intentar subir de rareza. Probabilidad de éxito: Común→Raro 80% (20G), Raro→Épico 50% (100G), Épico→Legendario 25% (500G). Si falla, recibes 1 objeto aleatorio de la misma rareza. La dirección de las flechas se sortea de nuevo.',

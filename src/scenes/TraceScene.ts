@@ -17,6 +17,7 @@ import {
   traceCandidates,
   traceFire,
   traceRetreat,
+  traceRevive,
   traceStep,
   TRACE_TICK,
   type Boost,
@@ -28,7 +29,9 @@ import {
   type TraceWave,
 } from '../core/trace';
 import type { ItemInstance } from '../core/types';
-import { ELITES } from '../config/balance';
+import { ELITES, MONETIZE } from '../config/balance';
+import { DEMO_REGION, DEMO_RELICS, DEMO_SECONDS, demoHero, demoSet } from '../data/demoRun';
+import { earnReward, isPremium } from '../platform/monetization';
 import { getEnemyDef } from '../data/enemies';
 import { STATUS_NAMES, getItemDef } from '../data/items';
 import { ENDLESS, REGIONS, getRegion } from '../data/regions';
@@ -47,7 +50,7 @@ import {
 import { getTechnique } from '../data/techniques';
 import { t } from '../i18n';
 import { hapticLight, hapticMedium } from '../platform/haptics';
-import { runTutorial } from '../ui/tutorial';
+import { demoPending, runTutorial } from '../ui/tutorial';
 import { challengeOfPeriod } from '../core/challenge';
 import {
   allowedInChallenge,
@@ -60,7 +63,7 @@ import {
 import { session, type ChallengeSortie } from '../platform/session';
 import { gameSpeed, getSave, persist } from '../platform/store';
 import { ItemIcon } from '../ui/itemIcon';
-import { Bar, Button, fitText, panel, ribbon } from '../ui/kit/widgets';
+import { Bar, Button, choiceDialog, fitText, panel, ribbon } from '../ui/kit/widgets';
 import { COLORS, H, W, textStyle } from '../ui/theme';
 import { DEFENSE_COLOR, ELEMENT_COLOR } from '../ui/elementColors';
 
@@ -204,6 +207,10 @@ export class TraceScene extends Phaser.Scene {
   /** A challenge (the same seed, region and rules for everyone), an endless run, or an ordinary one */
   private challenge: ChallengeSortie | null = null;
   private mode: RankMode | 'normal' = 'normal';
+  /** The first sortie: a borrowed, strongest hero. Nothing of it is kept */
+  private demo = false;
+  /** The revive question is up */
+  private asking = false;
   /** What the run started from (a ranked run is sent with it) */
   private cfg: TraceRunConfig | null = null;
   private basis: HeroBasis | null = null;
@@ -222,10 +229,13 @@ export class TraceScene extends Phaser.Scene {
     // A challenge is taken once (the result screen sets it again for 「もう一度」)
     this.challenge = this.menu ? null : session.challenge;
     if (!this.menu) session.challenge = null;
-    const want = this.challenge?.regionId ?? session.regionId;
+    this.demo = !this.menu && !this.challenge && demoPending();
+    this.asking = false;
+    const want = this.demo ? DEMO_REGION : (this.challenge?.regionId ?? session.regionId);
     this.regionId =
       want === ENDLESS.id ? ENDLESS.id : (REGIONS.find((r) => r.id === want)?.id ?? REGIONS[0]!.id);
     this.mode = this.challenge ? 'challenge' : this.regionId === ENDLESS.id ? 'endless' : 'normal';
+    if (this.mode !== 'normal') this.demo = false;
     this.busy = false;
     this.picking = false;
     this.ended = false;
@@ -311,14 +321,20 @@ export class TraceScene extends Phaser.Scene {
   private bank(): void {
     const r = this.s.run;
     // A challenge pays nothing: it is the same for everyone
-    if (!r || this.mode === 'challenge' || r.bosses <= this.banked) return;
+    if (!r || this.demo || this.mode === 'challenge' || r.bosses <= this.banked) return;
     getSave().trace.points += r.bosses - this.banked;
     this.banked = r.bosses;
     persist();
   }
 
   override update(_time: number, delta: number): void {
-    if (this.busy || this.picking || this.ended || this.guiding) return;
+    if (this.busy || this.picking || this.ended || this.guiding || this.asking) return;
+    // The demo is a short parade: the time its bosses give never carries it past its length
+    if (this.demo && this.s.run)
+      this.s.run.timeLeft = Math.min(
+        this.s.run.timeLeft,
+        Math.max(TRACE_TICK, DEMO_SECONDS - this.s.ticks * TRACE_TICK),
+      );
     // The clock runs in whole ticks, so that a run can be played again from its inputs
     this.clockDebt += Math.min(delta, 250) / 1000;
     const hits: EnemyHit[] = [];
@@ -384,11 +400,14 @@ export class TraceScene extends Phaser.Scene {
 
   private start(): void {
     const save = getSave();
-    const set = this.pickedItems();
+    const set = this.demo ? demoSet() : this.pickedItems();
     const owned = skillTree().owned.slice();
     this.basis = null;
     let hero: TraceHero;
-    if (this.mode === 'normal') {
+    if (this.demo) {
+      this.seed = randomSeed();
+      hero = demoHero();
+    } else if (this.mode === 'normal') {
       this.seed = randomSeed();
       // The star rewards are gone: the skill web stands in for them
       hero = {
@@ -408,6 +427,7 @@ export class TraceScene extends Phaser.Scene {
     this.cfg = { seed: this.seed, set, regionId: this.regionId, hero };
     this.owned = owned;
     this.s = newRegionTrace(this.seed, set, this.regionId, hero);
+    if (this.demo) this.s.relics = DEMO_RELICS.slice();
     usedItems = new Map();
     this.banked = 0;
     this.ended = false;
@@ -425,6 +445,16 @@ export class TraceScene extends Phaser.Scene {
       this,
       'run',
       [
+        ...(this.demo
+          ? [
+              {
+                rect: null,
+                text: t(
+                  '最初の出撃は、伝説の装備を借りた体験だよ。\nスキルも強化もぜんぶそろった、\nいちばん強い姿で戦ってみよう！',
+                ),
+              },
+            ]
+          : []),
         {
           rect: boardRect,
           text: t(
@@ -437,7 +467,11 @@ export class TraceScene extends Phaser.Scene {
         },
         {
           rect: { x: W - 90, y: 56, w: 170, h: 60 },
-          text: t('残り時間。0になるか、HPがなくなると終わり。\n拾った装備は持ち帰れるよ'),
+          text: t(
+            this.demo
+              ? '残り時間。0になるか、HPがなくなると終わり'
+              : '残り時間。0になるか、HPがなくなると終わり。\n拾った装備は持ち帰れるよ',
+          ),
         },
       ],
       { onStart: () => (this.guiding = true), onDone: () => (this.guiding = false) },
@@ -946,7 +980,7 @@ export class TraceScene extends Phaser.Scene {
       const x = W / 2 + (i - (items.length - 1) / 2) * 76;
       const ic = new ItemIcon(this, x, 0, it, 60);
       const effect = getItemDef(it.defId).effect;
-      const usable = !!effect && effect !== 'rally' && effect !== 'critUp';
+      const usable = !!effect;
       const uses = 1 + (this.s.skills?.itemTwice ? 1 : 0);
       if ((usedItems.get(it.uid) ?? 0) >= uses || !usable) ic.setAlpha(0.3);
       else {
@@ -1137,7 +1171,7 @@ export class TraceScene extends Phaser.Scene {
 
   private onDown(p: Phaser.Input.Pointer): void {
     // A tap that moves a guide on must not also fire the piece under it
-    if (this.busy || this.picking || this.ended || this.guiding) return;
+    if (this.busy || this.picking || this.ended || this.guiding || this.asking) return;
     const cell = this.cellAt(p, false);
     if (cell < 0 || !canExtend(this.s, [], cell)) return;
     this.dragging = true;
@@ -1224,7 +1258,7 @@ export class TraceScene extends Phaser.Scene {
       if (tech) {
         this.banner(t(tech.name), hex(ELEMENT_COLOR[tech.element] ?? POWER_COLOR), 46);
         const seen = getSave().trace.techs;
-        if (this.mode !== 'challenge' && !seen.includes(tech.id)) {
+        if (!this.demo && this.mode !== 'challenge' && !seen.includes(tech.id)) {
           seen.push(tech.id);
           persist();
         }
@@ -1326,6 +1360,53 @@ export class TraceScene extends Phaser.Scene {
 
   /** The run is over: hand what it earned to the result screen */
   private finish(): void {
+    if (this.ended || this.asking) return;
+    // 力尽きたら、1回の出撃に1回だけ「広告を見て再開」を選べる（体験とランキングのある出撃はなし）
+    if (this.mode === 'normal' && !this.demo && this.s.run?.reason === 'dead' && !this.s.revived) {
+      this.askRevive();
+      return;
+    }
+    this.end();
+  }
+
+  /** The hero fell: stop, and ask whether to go on */
+  private askRevive(): void {
+    this.asking = true;
+    this.cancelPath();
+    const sec = MONETIZE.reviveSeconds;
+    const giveUp = () => {
+      this.asking = false;
+      this.end();
+    };
+    choiceDialog(
+      this,
+      t('力尽きた…'),
+      [
+        {
+          label: isPremium()
+            ? t('再開する（HP全回復・+{sec}秒）', { sec })
+            : t('▶ 広告を見て再開（HP全回復・+{sec}秒）', { sec }),
+          skin: 'gold',
+          onPick: () => {
+            void earnReward(this).then((ok) => {
+              this.asking = false;
+              if (ok && traceRevive(this.s, sec)) {
+                this.banner(t('復活！'), '#8be06a', 46);
+                this.clockDebt = 0;
+                this.rebuild();
+              } else this.end();
+            });
+          },
+        },
+        { label: t('あきらめる'), skin: 'gray', onPick: giveUp },
+      ],
+      t('1回のランで1回だけ再開できます'),
+      undefined,
+      true,
+    );
+  }
+
+  private end(): void {
     if (this.ended) return;
     this.ended = true;
     this.cancelPath();
@@ -1358,6 +1439,7 @@ export class TraceScene extends Phaser.Scene {
       regionId: this.regionId,
       result,
       seed: this.seed,
+      ...(this.demo ? { demo: true } : {}),
       set: this.cfg?.set ?? [],
       ...(this.challenge ? { challenge: this.challenge } : {}),
       ...(this.mode !== 'normal' && this.cfg

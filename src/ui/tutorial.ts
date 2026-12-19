@@ -9,9 +9,18 @@ import { t } from '../i18n';
 import { COLORS, inkStyle, textStyle } from './theme';
 import { fitText, panel } from './kit/widgets';
 
-import { SKIP_ALL, TUTORIAL_KEYS, type TutorialKey } from '../core/tutorialKeys';
+import { DEMO_KEY, SKIP_ALL, TUTORIAL_KEYS, type TutorialKey } from '../core/tutorialKeys';
 
-export { TUTORIAL_KEYS, type TutorialKey };
+export { DEMO_KEY, TUTORIAL_KEYS, type TutorialKey };
+
+/** The first sortie is still to come: it is the demo run */
+export function demoPending(): boolean {
+  return !getSave().tutorialSeen.includes(DEMO_KEY);
+}
+
+export function markDemoDone(): void {
+  markSeen([DEMO_KEY]);
+}
 
 export interface CoachStep {
   /** 明るく残す場所（中心と大きさ）。null なら画面全体を薄暗くするだけ */

@@ -472,6 +472,42 @@ export const UI: Dict = {
   '盾 {n}': 'Schild {n}',
   なぞった順: 'Gezogen',
   'れんさ ×{n}': 'Kette ×{n}',
+  '体験おわり！': 'Demo vorbei!',
+  '借りた伝説の装備は、お返ししたよ\n（体験なので戦利品はなし）':
+    'Die geliehene legendäre Ausrüstung ist zurückgegeben.\n(Es war eine Demo, also keine Beute.)',
+  自分で出撃: 'Du bist dran!',
+  'これが、いちばん強い姿の力！\n最大{step}個なぞって、{damage}ダメージ！':
+    'Das ist die Kraft deiner stärksten Form!\nBis zu {step} Teile nachgezogen und {damage} Schaden!',
+  'ここからは自分の装備で冒険しよう。\n装備とスキルを集めて、いつかこの姿に！\n「自分で出撃」を押してね':
+    'Ab jetzt geht’s mit eigener Ausrüstung los. Sammle Ausrüstung und Fähigkeiten – eines Tages bist du auch so stark! Tippe auf „Du bist dran!“',
+  '最初の出撃は、伝説の装備を借りた体験だよ。\nスキルも強化もぜんぶそろった、\nいちばん強い姿で戦ってみよう！':
+    'Deine erste Expedition ist eine Demo mit geliehener legendärer Ausrüstung.\nKämpfe in deiner stärksten Form – mit allen Fähigkeiten und vollem Training!',
+  '残り時間。0になるか、HPがなくなると終わり': 'Restzeit. Bei 0 oder ohne HP ist Schluss',
+  '再開する（HP全回復・+{sec}秒）': 'Wiederbeleben (volle HP, +{sec}s)',
+  '▶ 広告を見て再開（HP全回復・+{sec}秒）': '▶ Werbung: Wiederbeleben (volle HP, +{sec}s)',
+  '復活！': 'Wiederbelebt!',
+  あきらめる: 'Aufgeben',
+  '1回のランで1回だけ再開できます': 'Du kannst dich einmal pro Expedition wiederbeleben',
+  '敵を倒した余りのダメージは、×{x} になって後ろへ抜ける':
+    'Überschüssiger Schaden nach einem Sieg geht mit ×{x} auf die Gegner dahinter über',
+  前の2体に同じダメージ: 'Die 2 vordersten Gegner erleiden denselben Schaden',
+  '後ろの1体にも{pct}%のダメージ': 'Der Gegner dahinter erleidet auch {pct}% Schaden',
+  '群れの全員に{pct}%ずつのダメージ': 'Jeder Gegner der Gruppe erleidet {pct}% Schaden',
+  'この駒は2個分に数え、倍率は1つ先から始まる':
+    'Dieses Teil zählt als 2, der Multiplikator beginnt eine Stufe weiter',
+  '{n}個以上の発火は ×{long}、それより短いと ×{short}':
+    'Ab {n} ausgelösten Teilen ×{long}, bei weniger ×{short}',
+  'なぞったあと、敵と時間が{s}秒止まる':
+    'Nach dem Nachziehen stehen Gegner und Restzeit {s}s still',
+  'ななめにつないだ駒は ×{x}': 'Diagonal verbundene Teile: ×{x}',
+  '与えたダメージの{pct}%だけHPを回復': 'Heilt HP in Höhe von {pct}% des verursachten Schadens',
+  'ボスへのダメージ ×{x}': 'Schaden an Bossen ×{x}',
+  '受けたダメージをためて、発火すると前の敵へ返す':
+    'Sammelt erlittenen Schaden und gibt ihn beim Auslösen an den vordersten Gegner zurück',
+  'セットにあると、勝手に発火するたびにダメージ +{pct}%（最大 +{max}%）':
+    'Im Set: bei jedem Selbstfeuern Schaden +{pct}% (max. +{max}%)',
+  '発火から{s}秒、盾が攻撃を受けても減らない':
+    'Nach dem Auslösen schrumpft der Schild {s}s lang nicht durch Angriffe',
   '最大なぞり {step}個・最大ダメージ {damage}': 'Längste Spur {step} · Höchster Schaden {damage}',
   '・同じ装備・同じレアリティを3つ集めると、鍛冶屋の「合成」（倉庫の詳細カードからも）で1つ上のレアリティを狙えます。成功率はコモン→レア80%（20G）、レア→エピック50%（100G）、エピック→レジェンド25%（500G）。失敗すると、材料と同じレアリティのランダムな装備が1つ手に入ります。矢印の向きは新しく決まります。':
     '• Sammle 3× denselben Gegenstand in gleicher Seltenheit und nutze „Verschmelzen“ in der Schmiede (oder „Fusion“ in der Detailkarte im Lager), um die nächste Seltenheit anzupeilen. Erfolgschance: Gewöhnlich→Selten 80% (20G), Selten→Episch 50% (100G), Episch→Legendär 25% (500G). Bei Fehlschlag bekommst du 1 zufälligen Gegenstand derselben Seltenheit. Die Pfeilrichtungen werden neu ausgewürfelt.',

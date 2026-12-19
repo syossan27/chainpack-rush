@@ -320,8 +320,6 @@ export const DATA: Dict = {
     'Stores the damage you take, and when a chain passes through, hits the front enemy with all of it (harder later in the chain and at higher rarity). +18 Defense.',
   'カウンター！': 'Counter!',
   号令: 'Rally',
-  '足元のゲージを即満タンにし、次の起点を今すぐ発火。連鎖中は使えない。':
-    "Instantly fills the gauge at the hero's feet and fires the next Origin right away. Can't be used during a chain.",
   時止め: 'Time Stop',
   '3秒間、敵の行動を止める。': 'Stops all enemies for 3 seconds.',
   油の大樽: 'Oil Barrel',
@@ -334,7 +332,6 @@ export const DATA: Dict = {
   '画面内の全敵に60ダメージ（攻撃倍率の強化が乗る）。':
     'Deals 60 damage to every enemy on screen (boosted by the Attack Multiplier upgrade).',
   幸運の硬貨: 'Lucky Coin',
-  '8秒間、会心率+30%。': 'Critical rate +30% for 8 seconds.',
   回復薬: 'Healing Potion',
   'HPを40回復。': 'Restores 40 HP.',
   物理: 'Physical',
@@ -475,6 +472,10 @@ export const DATA: Dict = {
   コウモリを次々に5体まで呼ぶ: 'Keeps calling Bats, up to 5',
   '毎秒HPが回復する（長くなぞって一気に削る）':
     'Recovers HP every second (trace long to cut it down in one go)',
+  '次のなぞりは、盤面にある同じ武器をぜんぶ巻き込んで発火する。':
+    'Your next trace pulls in every matching weapon on the board and fires them all.',
+  '8秒間、落ちてくる駒がすべて強化つきになる。':
+    'For 8 seconds, every piece that falls comes boosted.',
   二度鳴りの鈴: 'Echo Bell',
   鈴: 'Be',
   '2回攻撃する': 'Attacks twice',

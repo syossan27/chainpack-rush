@@ -327,8 +327,6 @@ export const DATA: Dict = {
     'Menyimpan damage yang kamu terima, lalu saat rantai lewat, mengembalikan semuanya sekaligus ke musuh terdepan (makin kuat di ujung rantai dan makin tinggi kelangkaan). Pertahanan +18.',
   'カウンター！': 'Balasan!',
   号令: 'Seruan Perang',
-  '足元のゲージを即満タンにし、次の起点を今すぐ発火。連鎖中は使えない。':
-    'Langsung mengisi penuh bar di kaki pahlawan dan memicu Asal berikutnya saat itu juga. Tak bisa dipakai saat rantai berjalan.',
   時止め: 'Henti Waktu',
   '3秒間、敵の行動を止める。': 'Menghentikan semua musuh selama 3 detik.',
   油の大樽: 'Tong Minyak',
@@ -341,7 +339,6 @@ export const DATA: Dict = {
   '画面内の全敵に60ダメージ（攻撃倍率の強化が乗る）。':
     'Memberi 60 damage ke semua musuh di layar (diperkuat oleh peningkatan Pengganda Serangan).',
   幸運の硬貨: 'Koin Hoki',
-  '8秒間、会心率+30%。': 'Peluang kritikal +30% selama 8 detik.',
   回復薬: 'Ramuan Pemulih',
   'HPを40回復。': 'Memulihkan 40 HP.',
   物理: 'Fisik',
@@ -485,6 +482,10 @@ export const DATA: Dict = {
   コウモリを次々に5体まで呼ぶ: 'Terus memanggil Kelelawar, maksimal 5',
   '毎秒HPが回復する（長くなぞって一気に削る）':
     'Memulihkan HP tiap detik (telusuri panjang untuk menghabisinya sekaligus)',
+  '次のなぞりは、盤面にある同じ武器をぜんぶ巻き込んで発火する。':
+    'Jejak berikutnya ikut menyeret semua senjata yang sama di papan lalu memicunya.',
+  '8秒間、落ちてくる駒がすべて強化つきになる。':
+    'Selama 8 detik, semua keping yang jatuh sudah diperkuat.',
   二度鳴りの鈴: 'Lonceng Gema',
   鈴: 'Lo',
   '2回攻撃する': 'Menyerang 2 kali',

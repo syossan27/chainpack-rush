@@ -6,7 +6,7 @@ import { LANGS, type Lang } from '../i18n';
 import { allowsRarity, lineItemFor } from './loot';
 import { BONUS_MAX, bonusFromAffixes } from './bonus';
 import { AWAKEN } from './awaken';
-import { TUTORIAL_KEYS } from './tutorialKeys';
+import { DEMO_KEY, TUTORIAL_KEYS } from './tutorialKeys';
 import { CONSUMABLE, RARITY, SIM, STORAGE, UPGRADES, type UpgradeId } from '../config/balance';
 import { STARTER_ITEMS, getItemDef } from '../data/items';
 import { REGIONS } from '../data/regions';
@@ -387,7 +387,7 @@ export function deserializeSave(raw: string | null | undefined): SaveData {
       tutorialSeen: (Array.isArray(data.tutorialSeen)
         ? data.tutorialSeen.filter((t): t is string => typeof t === 'string')
         : isObj(data.stats) && isNum(data.stats.runs) && data.stats.runs > 0
-          ? [...TUTORIAL_KEYS]
+          ? [...TUTORIAL_KEYS, DEMO_KEY]
           : []
       ).filter((t) => (data.version as number) >= 6 || !BATTLE_GUIDES.includes(t)),
       endless:

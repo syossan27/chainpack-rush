@@ -97,12 +97,6 @@ export function rerollExits(rng: Rng, exits: readonly Dir[]): Dir[] {
   return rng.sample(DIRS, exits.length);
 }
 
-/**
- * Consumables the trace battle has no use for yet (the gauge and crits are gone): they no longer
- * drop. Ones already owned stay in the storage until what they do is decided
- */
-const NO_DROP: readonly string[] = ['rally', 'critUp'];
-
 export function rollKind(rng: Rng): ItemKind {
   const w = LOOT.kindWeights;
   return rng.weighted<ItemKind>([
@@ -189,11 +183,7 @@ export function rollLoot(
   // レアリティを先に決め、そのレアリティで出る装備から選ぶ（系統）
   const rarity = rollRarity(rng, loop, rareOrBetter, region, floor);
   const defs = ITEM_DEFS.filter(
-    (d) =>
-      d.kind === kind &&
-      !d.artifact &&
-      !NO_DROP.includes(d.effect ?? '') &&
-      (kind === 'consumable' || allowsRarity(d.id, rarity)),
+    (d) => d.kind === kind && !d.artifact && (kind === 'consumable' || allowsRarity(d.id, rarity)),
   );
   const def = pickDef(rng, defs);
   return createItem(rng, def.id, rarity, uid);

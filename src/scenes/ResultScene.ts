@@ -1,5 +1,5 @@
 // リザルト: 終了理由、到達周回、戦利品の宝箱開封（レアリティの低い順。高いほど派手）、最大連鎖段数、最大ダメージ
-import { runTutorial } from '../ui/tutorial';
+import { markDemoDone, runTutorial } from '../ui/tutorial';
 import { sfx } from '../audio/sfx';
 import { TOAST_STEP_MS, showAchievements, showNewLooks } from '../ui/achievementToast';
 import { grantCosmetics } from '../core/cosmeticRewards';
@@ -147,9 +147,11 @@ export class ResultScene extends Phaser.Scene {
       return;
     }
     const { result, regionId } = last;
+    const demo = last.demo === true;
     const challenge = last.challenge ?? null;
     let challengeBest = false;
-    // 撤退の確定: 戦利品をすべて倉庫へ、記録を更新して保存
+    // 撤退の確定: 戦利品をすべて倉庫へ、記録を更新して保存。
+    // 体験ラン（借りた最強の姿）は、倉庫にも記録にも残さない
     let added: ItemInstance[] = [];
     let auto: { uids: string[]; gold: number } = { uids: [], gold: 0 };
     let unlocked: string | null = null;
@@ -164,26 +166,29 @@ export class ResultScene extends Phaser.Scene {
     };
     let achieved: AchievementDef[] = [];
     let newLooks: string[] = [];
-    consumeItems(save, result.usedConsumables);
-    added = acceptLoot(save, result.drops);
-    // 使い切った消耗品の枠へ、倉庫（今回の戦利品も含む）から同じものを入れ直す
-    refilled = refillConsumables(save).length;
-    // 自動売却（倉庫で設定したレアリティ以下）
-    auto = autoSellDrops(save, added);
-    if (challenge) {
-      // 挑戦: 地域の記録・ゴールド・★には数えない。今の期間の自己ベスト（合計ダメージ）だけ
-      const score = Math.round(result.stats.totalDamage);
-      if (save.challenge.period !== challenge.period)
-        save.challenge = { period: challenge.period, best: 0, bestLoop: 0 };
-      challengeBest = score > save.challenge.best;
-      if (challengeBest)
-        save.challenge = { period: challenge.period, best: score, bestLoop: result.reachedLoop };
-      save.stats.runs++;
-    } else {
-      unlocked = recordRun(save, regionId, result).unlocked;
-      achieved = checkAchievements(save, result);
-      // Looks earned by this run's stars or endless loop
-      newLooks = grantCosmetics(save);
+    if (demo) markDemoDone();
+    else {
+      consumeItems(save, result.usedConsumables);
+      added = acceptLoot(save, result.drops);
+      // 使い切った消耗品の枠へ、倉庫（今回の戦利品も含む）から同じものを入れ直す
+      refilled = refillConsumables(save).length;
+      // 自動売却（倉庫で設定したレアリティ以下）
+      auto = autoSellDrops(save, added);
+      if (challenge) {
+        // 挑戦: 地域の記録・ゴールド・★には数えない。今の期間の自己ベスト（合計ダメージ）だけ
+        const score = Math.round(result.stats.totalDamage);
+        if (save.challenge.period !== challenge.period)
+          save.challenge = { period: challenge.period, best: 0, bestLoop: 0 };
+        challengeBest = score > save.challenge.best;
+        if (challengeBest)
+          save.challenge = { period: challenge.period, best: score, bestLoop: result.reachedLoop };
+        save.stats.runs++;
+      } else {
+        unlocked = recordRun(save, regionId, result).unlocked;
+        achieved = checkAchievements(save, result);
+        // Looks earned by this run's stars or endless loop
+        newLooks = grantCosmetics(save);
+      }
     }
     persist();
     session.lastResult = null;
@@ -194,7 +199,15 @@ export class ResultScene extends Phaser.Scene {
       this,
       W / 2,
       110,
-      t(dead ? '力尽きた…' : result.reason === 'timeout' ? '時間切れ！' : '撤退！'),
+      t(
+        demo
+          ? '体験おわり！'
+          : dead
+            ? '力尽きた…'
+            : result.reason === 'timeout'
+              ? '時間切れ！'
+              : '撤退！',
+      ),
       420,
     );
     title.setScale(0.3).setAngle(-8);
@@ -219,8 +232,8 @@ export class ResultScene extends Phaser.Scene {
           });
       }
     }
-    // 結果を画像にして共有
-    {
+    // 結果を画像にして共有（体験ランは借りた装備なので出さない）
+    if (!demo) {
       // Names stay as data keys: the share card and share text translate them
       const summary: ShareSummary = {
         regionName: getRegion(regionId).name,
@@ -281,7 +294,7 @@ export class ResultScene extends Phaser.Scene {
     // 記録（羊皮紙）
     panel(this, W / 2, 408, W - 60, 206, 'paper');
     // 自己ベストを更新した記録（初めてのランは、比べるものがないので出さない）
-    const comparable = !challenge && !prev.first;
+    const comparable = !demo && !challenge && !prev.first;
     const stats: { label: string; value: string; isNew: boolean }[] = [
       { label: t('ボス撃破'), value: `${result.stats.bossesDefeated}`, isNew: false },
       {
@@ -318,10 +331,10 @@ export class ResultScene extends Phaser.Scene {
         this.stamp(x + lbl.displayWidth + 30, y + 2, 'NEW!', 500 + i * 120, 15);
       }
     });
-    if (challenge ? challengeBest : !prev.first && result.reachedLoop > prev.loop)
+    if (challenge ? challengeBest : !demo && !prev.first && result.reachedLoop > prev.loop)
       this.stamp(W / 2 + 200, 220, t('自己ベスト！'), 400);
     // 地域の★（3・6・10周目のボス撃破）
-    const gained = challenge ? 0 : regionStars(save, regionId) - prev.stars;
+    const gained = demo || challenge ? 0 : regionStars(save, regionId) - prev.stars;
     if (gained > 0) {
       this.stamp(
         W / 2 - 200,
@@ -343,7 +356,7 @@ export class ResultScene extends Phaser.Scene {
         color: COLORS.accentText,
       });
     // Every boss beaten was a skill point (banked when it fell; a challenge gives none)
-    if (!challenge && result.stats.bossesDefeated > 0)
+    if (!challenge && !demo && result.stats.bossesDefeated > 0)
       notes.push({
         text: t('スキルポイント +{n}', { n: result.stats.bossesDefeated }),
         size: 24,
@@ -402,23 +415,25 @@ export class ResultScene extends Phaser.Scene {
       const best = num(save.challenge.best);
       emptyText.setText(
         items.length === 0
-          ? challenge
-            ? [
-                t('挑戦「{name}」', { name: t(challenge.name) }),
-                t('スコア（合計ダメージ） {score}', { score: num(result.stats.totalDamage) }),
-                challengeBest
-                  ? t('自己ベスト {best}（更新！）', { best })
-                  : t('自己ベスト {best}', { best }),
-              ].join('\n')
-            : regionId === 'endless'
+          ? demo
+            ? t('借りた伝説の装備は、お返ししたよ\n（体験なので戦利品はなし）')
+            : challenge
               ? [
-                  t('エンドレスは装備が出ません'),
-                  t('自己ベスト {loop}周目・ダメージ {damage}', {
-                    loop: save.endless.bestLoop,
-                    damage: num(save.endless.bestDamage),
-                  }),
+                  t('挑戦「{name}」', { name: t(challenge.name) }),
+                  t('スコア（合計ダメージ） {score}', { score: num(result.stats.totalDamage) }),
+                  challengeBest
+                    ? t('自己ベスト {best}（更新！）', { best })
+                    : t('自己ベスト {best}', { best }),
                 ].join('\n')
-              : t('戦利品なし')
+              : regionId === 'endless'
+                ? [
+                    t('エンドレスは装備が出ません'),
+                    t('自己ベスト {loop}周目・ダメージ {damage}', {
+                      loop: save.endless.bestLoop,
+                      damage: num(save.endless.bestDamage),
+                    }),
+                  ].join('\n')
+                : t('戦利品なし')
           : '',
       );
       if (items.length === 0) return;
@@ -524,13 +539,20 @@ export class ResultScene extends Phaser.Scene {
       if (block) this.scene.start('Base', { page: 'storage' });
       else this.scene.start('Trace');
     };
-    new Button(this, W / 2 + 170, H - 110, t(block ? '倉庫' : 'もう一度'), again, {
-      width: 300,
-      height: 100,
-      fontSize: 34,
-      skin: 'gold',
-      icon: block ? 'bag' : 'swords',
-    });
+    new Button(
+      this,
+      W / 2 + 170,
+      H - 110,
+      t(block ? '倉庫' : demo ? '自分で出撃' : 'もう一度'),
+      again,
+      {
+        width: 300,
+        height: 100,
+        fontSize: 34,
+        skin: 'gold',
+        icon: block ? 'bag' : 'swords',
+      },
+    );
     // Above the 300px-wide button
     if (block)
       fitText(
@@ -539,6 +561,25 @@ export class ResultScene extends Phaser.Scene {
           .setOrigin(0.5),
         320,
       );
+    if (demo) {
+      runTutorial(this, 'demoEnd', [
+        {
+          rect: { x: W / 2, y: 408, w: W - 50, h: 216 },
+          text: t('これが、いちばん強い姿の力！\n最大{step}個なぞって、{damage}ダメージ！', {
+            step: result.stats.maxStep,
+            damage: Math.round(result.stats.maxDamage),
+          }),
+        },
+        {
+          rect: { x: W / 2 + 170, y: H - 110, w: 312, h: 112 },
+          text: t(
+            'ここからは自分の装備で冒険しよう。\n装備とスキルを集めて、いつかこの姿に！\n「自分で出撃」を押してね',
+          ),
+          onTap: again,
+        },
+      ]);
+      return;
+    }
     runTutorial(this, 'result', [
       {
         rect: { x: W / 2, y: 850, w: W - 26, h: 424 },

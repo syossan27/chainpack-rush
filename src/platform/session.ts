@@ -17,6 +17,8 @@ export const session: {
     regionId: string;
     result: RunResult;
     seed: number;
+    /** The demo run: nothing of it is kept */
+    demo?: boolean;
     challenge?: ChallengeSortie;
     /** ランキングに送れる記録（挑戦・エンドレス） */
     submission?: ScoreSubmission;

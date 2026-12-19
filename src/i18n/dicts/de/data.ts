@@ -327,8 +327,6 @@ export const DATA: Dict = {
     'Speichert den Schaden, den du erleidest, und gibt ihn dem vordersten Gegner auf einmal zurück, wenn eine Kette hindurchläuft (stärker weiter hinten in der Kette und bei höherer Seltenheit). +18 Verteidigung.',
   'カウンター！': 'Konter!',
   号令: 'Schlachtruf',
-  '足元のゲージを即満タンにし、次の起点を今すぐ発火。連鎖中は使えない。':
-    'Füllt sofort die Leiste unter dem Helden und zündet gleich den nächsten Ursprung. Nicht während einer Kette nutzbar.',
   時止め: 'Zeitstopp',
   '3秒間、敵の行動を止める。': 'Hält alle Gegner 3 Sekunden lang an.',
   油の大樽: 'Ölfass',
@@ -341,7 +339,6 @@ export const DATA: Dict = {
   '画面内の全敵に60ダメージ（攻撃倍率の強化が乗る）。':
     '60 Schaden an allen Gegnern im Bild (verstärkt durch das Training „Angriffsmultiplikator“).',
   幸運の硬貨: 'Glücksmünze',
-  '8秒間、会心率+30%。': 'Krit-Chance +30% für 8 Sekunden.',
   回復薬: 'Heiltrank',
   'HPを40回復。': 'Stellt 40 HP wieder her.',
   物理: 'Physisch',
@@ -485,6 +482,10 @@ export const DATA: Dict = {
   コウモリを次々に5体まで呼ぶ: 'Ruft immer neue Fledermäuse, bis zu 5',
   '毎秒HPが回復する（長くなぞって一気に削る）':
     'Heilt jede Sekunde HP (zieh lang nach und erledige ihn auf einen Schlag)',
+  '次のなぞりは、盤面にある同じ武器をぜんぶ巻き込んで発火する。':
+    'Deine nächste Spur nimmt alle gleichen Waffen auf dem Brett mit und löst sie aus.',
+  '8秒間、落ちてくる駒がすべて強化つきになる。':
+    '8 Sekunden lang fallen alle neuen Teile verstärkt herunter.',
   二度鳴りの鈴: 'Echoglocke',
   鈴: 'Gl',
   '2回攻撃する': 'Greift 2-mal an',

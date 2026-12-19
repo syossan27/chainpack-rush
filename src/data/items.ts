@@ -550,7 +550,7 @@ export const ITEM_DEFS: readonly ItemDef[] = [
     name: '号令',
     kind: 'consumable',
     effect: 'rally',
-    description: '足元のゲージを即満タンにし、次の起点を今すぐ発火。連鎖中は使えない。',
+    description: '次のなぞりは、盤面にある同じ武器をぜんぶ巻き込んで発火する。',
   },
   {
     id: 'time_stop',
@@ -592,7 +592,7 @@ export const ITEM_DEFS: readonly ItemDef[] = [
     name: '幸運の硬貨',
     kind: 'consumable',
     effect: 'critUp',
-    description: '8秒間、会心率+30%。',
+    description: '8秒間、落ちてくる駒がすべて強化つきになる。',
   },
   { id: 'potion', name: '回復薬', kind: 'consumable', effect: 'heal', description: 'HPを40回復。' },
 ];

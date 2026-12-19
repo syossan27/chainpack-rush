@@ -13,6 +13,7 @@ import {
   traceCandidates,
   traceConsume,
   traceFire,
+  traceRevive,
   traceTick,
   type TraceState,
 } from '../../src/core/trace';
@@ -177,7 +178,10 @@ describe('techniques', () => {
     const great = s.cells.findIndex((p) => p.slot === 2);
     const wave = traceFire(s, [great])![0]!;
     expect(wave.tech).toBe('triple');
-    expect(wave.damage).toBe(Math.round(basePower(SET[2]!) * TECHNIQUE_MULT));
+    // A greatsword is heavy: one piece alone is a short firing
+    expect(wave.damage).toBe(
+      Math.round(basePower(SET[2]!) * TECHNIQUE_MULT * TRACE.gear.heavyShort),
+    );
     expect(s.history).toEqual([]);
   });
 });
@@ -386,7 +390,6 @@ describe('region mode', () => {
     const n = r.foes.length;
     expect(traceConsume(s, 'bombAll')).toBe(true);
     expect(r.kills).toBe(n);
-    expect(traceConsume(s, 'rally')).toBe(false);
     expect(traceConsume(s, 'timeStop')).toBe(true);
     const t0 = r.timeLeft;
     traceTick(s, 2);
@@ -532,5 +535,179 @@ describe('the enemy', () => {
     traceTick(s, TRACE.enemyInterval + 0.1);
     expect(s.over).toBe(true);
     expect(traceFire(s, [0])).toBeNull();
+  });
+});
+
+describe('what kinds of gear do', () => {
+  const HERO = { maxHp: 100, attackMult: 1, runTime: 30 };
+  const G = TRACE.gear;
+  /** A region run with this weapon in slot 0, on a board where nothing fires by itself */
+  const field = (defId: string, extra: Partial<ItemInstance> = {}): TraceState => {
+    const set = [{ ...gear(defId), ...extra }, gear('dagger'), gear('sword'), gear('torch')];
+    const s = newRegionTrace(1, set, 'grassland', HERO);
+    s.cells = QUIET.flat().map((slot, i) => ({ id: 1000 + i, slot, boosts: [] }));
+    s.made = 2000;
+    return s;
+  };
+  /** Three enemies of the same HP, none a boss */
+  const three = (s: TraceState, hp: number) => {
+    const r = s.run!;
+    r.foes = r.foes.slice(0, 1);
+    while (r.foes.length < 3)
+      r.foes.push({ ...r.foes[0]!, id: 900 + r.foes.length, statuses: new Map() });
+    r.foes.forEach((f) => {
+      f.hp = hp;
+      f.maxHp = hp;
+    });
+    r.groupSize = 3;
+    return r;
+  };
+  const one = 4 * W; // a slot-0 piece on the bottom row
+
+  it('a spear sends what is left past a kill on for more', () => {
+    const s = field('spear');
+    const r = three(s, 1e6);
+    const p = basePower(s.set[0]!);
+    r.foes[0]!.hp = p / 2;
+    traceFire(s, [one]);
+    expect(r.foes).toHaveLength(2);
+    expect(r.foes[0]!.hp).toBeCloseTo(1e6 - (p / 2) * G.pierce[1]!, 3);
+  });
+
+  it('an axe hits the two in front; a staff half behind; a bell everyone for a share', () => {
+    for (const [id, shares] of [
+      ['axe', [1, G.sweep, 0]],
+      ['flame_staff', [1, G.splash, 0]],
+      ['thunder_bell', [G.all, G.all, G.all]],
+    ] as const) {
+      const s = field(id, { rarity: 'rare' });
+      const r = three(s, 1e6);
+      const w = traceFire(s, [one])![0]!;
+      expect(r.foes.map((f) => Math.round(1e6 - f.hp))).toEqual(
+        shares.map((x) => Math.round(w.damage * x)),
+      );
+      expect(r.totalDamage).toBeCloseTo(w.damage * shares.reduce<number>((a, b) => a + b, 0), 3);
+    }
+  });
+
+  it('twin blades start a step ahead; heavy gear wants four pieces; a holy sword likes diagonals', () => {
+    const twin = field('twin_blades', { rarity: 'rare' });
+    three(twin, 1e9);
+    expect(traceFire(twin, [one])![0]!.damage).toBe(
+      Math.round(basePower(twin.set[0]!) * TRACE.growth),
+    );
+    const heavy = field('greatsword', { rarity: 'rare' });
+    three(heavy, 1e9);
+    heavy.cells.forEach((c, i) => (c.slot = i < 4 ? 0 : c.slot === 0 ? 1 : c.slot));
+    const p = basePower(heavy.set[0]!);
+    const w = traceFire(heavy, [0, 1, 2, 3])![0]!;
+    expect(w.hits[0]!.damage).toBe(Math.round(p * G.heavyLong));
+    const holy = field('holy_sword', { rarity: 'epic' });
+    three(holy, 1e9);
+    holy.cells[4 * W]!.slot = 0;
+    holy.cells[3 * W + 1]!.slot = 0;
+    const hw = traceFire(holy, [4 * W, 3 * W + 1])![0]!;
+    expect(hw.hits[1]!.damage).toBe(
+      Math.round(basePower(holy.set[0]!) * TRACE.growth * G.holyDiag),
+    );
+  });
+
+  it('a vampire sword heals, a dragon fang doubles on a boss, light gear stops the clock', () => {
+    const vamp = field('vampire_sword', { rarity: 'epic' });
+    three(vamp, 1e9);
+    vamp.heroHp = 10;
+    const w = traceFire(vamp, [one])![0]!;
+    expect(w.heal).toBe(Math.round(w.damage * 0.08));
+    expect(vamp.heroHp).toBe(10 + w.heal);
+
+    const fang = field('dragon_fang', { rarity: 'legendary' });
+    const r = three(fang, 1e9);
+    r.foes[0]!.boss = true;
+    const fw = traceFire(fang, [one])![0]!;
+    expect(1e9 - r.foes[0]!.hp).toBeCloseTo(fw.damage * 2, 3);
+
+    const light = field('dagger');
+    const lr = three(light, 1e9);
+    traceFire(light, [one]);
+    expect(lr.stopLeft).toBe(G.lightStop);
+    const t0 = lr.timeLeft;
+    traceTick(light, G.lightStop);
+    expect(lr.timeLeft).toBeCloseTo(t0, 5);
+  });
+
+  it('a counter shield gives back what the hero took; the gate keeps the shield whole', () => {
+    const s = field('counter_shield', { rarity: 'rare' });
+    const r = three(s, 1e9);
+    r.foes.forEach((f) => {
+      f.atk = 10;
+      f.clock = 0.01;
+      f.interval = 100;
+    });
+    traceTick(s, 0.1);
+    expect(s.counter).toBe(20); // the two in front
+    const w = traceFire(s, [one])![0]!;
+    expect(w.damage).toBe(20);
+    expect(s.counter).toBe(0);
+
+    const gate = field('aegis_gate', { rarity: 'legendary' });
+    const gr = three(gate, 1e9);
+    traceFire(gate, [one]);
+    const shield = gate.shield;
+    expect(shield).toBeGreaterThan(0);
+    gr.foes.forEach((f) => {
+      f.atk = 1;
+      f.clock = 0.01;
+      f.interval = 100;
+    });
+    traceTick(gate, 0.1);
+    expect(gate.shield).toBe(shield);
+    expect(gate.heroHp).toBe(gate.heroMax);
+  });
+
+  it('the ring in the set grows with every firing that started by itself', () => {
+    const s = field('ouroboros', { rarity: 'legendary' });
+    three(s, 1e9);
+    // Four slot-1 pieces in a column fall together once the piece under them fires
+    s.rise = 3;
+    const w = traceFire(s, [one])![0]!;
+    expect(w.damage).toBe(Math.round(basePower(s.set[0]!) * (1 + 3 * G.rise)));
+  });
+
+  it('the horn takes every piece of the weapon along; the coin boosts what falls; a fallen hero can be picked up once', () => {
+    const s = field('sword');
+    const r = three(s, 1e9);
+    const mine = s.cells.filter((p) => p.slot === 0).length;
+    expect(traceConsume(s, 'rally')).toBe(true);
+    expect(traceConsume(s, 'rally')).toBe(false);
+    const w = traceFire(s, [one])![0]!;
+    expect(w.hits).toHaveLength(mine);
+    expect(s.rally).toBe(false);
+
+    expect(traceConsume(s, 'critUp')).toBe(true);
+    const made = s.made;
+    traceFire(s, [s.cells.findIndex((p) => p.slot >= 0)]);
+    const born = s.cells.filter((p) => p.id >= made && p.slot >= 0);
+    expect(born.length).toBeGreaterThan(0);
+    expect(born.every((p) => p.boosts.length >= 1)).toBe(true);
+
+    expect(traceRevive(s, 10)).toBe(false);
+    s.heroHp = 1;
+    r.foes.forEach((f) => {
+      f.atk = 50;
+      f.clock = 0.01;
+    });
+    s.shield = 0;
+    r.stopLeft = 0;
+    traceTick(s, 0.1);
+    expect(s.over).toBe(true);
+    const t0 = r.timeLeft;
+    expect(traceRevive(s, 10)).toBe(true);
+    expect(s.over).toBe(false);
+    expect(s.heroHp).toBe(s.heroMax);
+    expect(r.timeLeft).toBeCloseTo(t0 + 10, 5);
+    s.heroHp = 0;
+    s.over = true;
+    r.reason = 'dead';
+    expect(traceRevive(s, 10)).toBe(false);
   });
 });

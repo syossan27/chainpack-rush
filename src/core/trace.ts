@@ -28,6 +28,7 @@ import {
   LOOP_SCALING,
   LOOT,
   LUCK,
+  MONETIZE,
   POISON,
   PROGRESS,
   STATUS,
@@ -94,7 +95,41 @@ export const TRACE = {
     fangMin: 4,
     fang: 0.1,
   },
+  /** What kinds of gear do besides their numbers (provisional values, 2026-12-19) */
+  gear: {
+    /** pierce 1 / 2: what is left after a kill goes on to the next enemy for this much */
+    pierce: [1, 1.5, 2],
+    /** sweep: the enemy behind the front one takes this share too */
+    sweep: 1,
+    /** splash: the enemy behind the front one takes this share */
+    splash: 0.5,
+    /** all: everyone in the group takes this share (the front one too) */
+    all: 0.6,
+    /** Heavy gear: a firing of heavyMin pieces or more is stronger, a shorter one weaker */
+    heavyMin: 4,
+    heavyLong: 1.3,
+    heavyShort: 0.8,
+    /** Light gear: after its trace the enemies and the timer stand still this long (seconds) */
+    lightStop: 0.3,
+    /** 聖剣: a piece reached by a diagonal step */
+    holyDiag: 1.3,
+    /** 循環の環 in the set: every firing that started by itself adds this, up to riseMax times */
+    rise: 0.05,
+    riseMax: 20,
+    /** 不落の城門: seconds after its firing that hits do not wear the shield down */
+    ward: 3,
+    /** カウンターシールド: what it has stored is never more than this many times the hero's HP */
+    counterCap: 3,
+    /** 幸運の硬貨: seconds every new piece falls with a boost */
+    luck: 8,
+  },
 } as const;
+
+/** Heavy and light gear (the old relay delays tell them apart) */
+export function gearWeight(d: ItemDef): 'heavy' | 'light' | null {
+  if (d.relayDelay === undefined) return null;
+  return d.relayDelay >= 0.3 ? 'heavy' : d.relayDelay <= 0.1 ? 'light' : null;
+}
 
 const STEP: Record<Dir, readonly [number, number]> = {
   up: [0, -1],
@@ -276,6 +311,18 @@ export interface TraceState {
   skills?: SkillFx;
   /** The weapon of the trace before this one (for the web's 連斬) */
   lastTraced?: string;
+  /** Damage the hero took, kept for カウンターシールド to give back */
+  counter: number;
+  /** Firings that started by themselves, counted for 循環の環 */
+  rise: number;
+  /** Seconds the shield still holds without wearing down (不落の城門) */
+  wardLeft: number;
+  /** Seconds new pieces still fall with a boost (幸運の硬貨) */
+  luckLeft: number;
+  /** The next trace takes every piece of its weapon on the board with it (号令の角笛) */
+  rally: boolean;
+  /** The run was already picked up once after the hero fell */
+  revived: boolean;
   /** Ticks of the clock run so far (TRACE_TICK seconds each; it stands still while an offer waits) */
   ticks: number;
   /** What the player did, each with the tick it was done on: enough to play the run again */
@@ -290,7 +337,8 @@ export type TraceInput =
   | { t: number; k: 'fire'; path: number[] }
   | { t: number; k: 'relic'; id: RelicId | null }
   | { t: number; k: 'use'; effect: ConsumableEffect }
-  | { t: number; k: 'retreat' };
+  | { t: number; k: 'retreat' }
+  | { t: number; k: 'revive' };
 
 export interface TraceHit {
   cell: number;
@@ -375,7 +423,12 @@ export function enemyAttack(s: TraceState): number {
 /** A new piece of a random slot (an empty slot: ×) */
 function roll(s: TraceState): TracePiece {
   const slot = s.rng.int(TRACE.slots);
-  return { id: s.made++, slot: s.set[slot] ? slot : -1, boosts: [] };
+  const item = s.set[slot];
+  return {
+    id: s.made++,
+    slot: item ? slot : -1,
+    boosts: item && s.luckLeft > 0 ? [boostOf(item)] : [],
+  };
 }
 
 /**
@@ -414,6 +467,12 @@ export function newTrace(seed: number, picked: readonly ItemInstance[]): TraceSt
     over: false,
     relics: [],
     offer: null,
+    counter: 0,
+    rise: 0,
+    wardLeft: 0,
+    luckLeft: 0,
+    rally: false,
+    revived: false,
     ticks: 0,
     inputs: [],
     stats: {
@@ -711,8 +770,39 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
   const combos: string[] = [];
   let blocked = false;
   let bossKilled = false;
-  let left = damage;
+  const G = TRACE.gear;
+  const bossMult = (f: Foe) => (f.boss ? (weapon.bossMult ?? 1) : 1);
+  let left = weapon.area === 'all' ? damage * G.all : damage;
   let sweepSize = r.foes.length === r.groupSize ? r.groupSize : 0;
+  let dealt = 0;
+  // Gear that reaches more than the front enemy: the others take their share first
+  const share =
+    weapon.area === 'all'
+      ? G.all
+      : weapon.area === 'sweep'
+        ? G.sweep
+        : weapon.area === 'splash'
+          ? G.splash
+          : 0;
+  if (damage > 0 && share > 0)
+    for (const o of weapon.area === 'all' ? r.foes.slice(1) : r.foes.slice(1, 2)) {
+      if (!r.foes.includes(o)) continue;
+      const eff =
+        damage *
+        share *
+        (r.region.resist?.[element] ?? 1) *
+        (getEnemyDef(o.defId).resist?.[element] ?? 1) *
+        bossMult(o);
+      if (!sk(s, 'pierceGuard') && guardStops(o, eff)) continue;
+      dealt += Math.min(eff, o.hp);
+      hurt(o, eff);
+      if (o.hp <= 0) {
+        killed.push(o.defId);
+        if (killFoe(r, o)) bossKilled = true;
+      } else if (weapon.applies && weapon.applies !== 'poison')
+        setStatus(o, weapon.applies, sk(s, 'linger'));
+    }
+  let pierced = false;
   while (left > 0 && r.foes.length) {
     const f = r.foes[0]!;
     const def = getEnemyDef(f.defId);
@@ -736,7 +826,8 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
       else if (combo.name === 'shatter' && def.ability === 'damageThreshold')
         f.guardBroken = BOSS.guardBreakSeconds;
     }
-    const mult = (r.region.resist?.[element] ?? 1) * (def.resist?.[element] ?? 1) * comboMult;
+    const mult =
+      (r.region.resist?.[element] ?? 1) * (def.resist?.[element] ?? 1) * comboMult * bossMult(f);
     const eff = left * mult;
     if (!sk(s, 'pierceGuard') && guardStops(f, eff)) {
       blocked = true;
@@ -752,6 +843,7 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
         }
       }
     if (eff < f.hp) {
+      dealt += eff;
       hurt(f, eff);
       left = 0;
       if (weapon.applies) {
@@ -785,6 +877,12 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
       break;
     }
     left -= f.hp / mult;
+    dealt += f.hp;
+    // Piercing gear: what goes on past the first kill is worth more
+    if (!pierced) {
+      pierced = true;
+      left *= G.pierce[weapon.pierce ?? 0] ?? 1;
+    }
     killed.push(f.defId);
     if (killFoe(r, f)) bossKilled = true;
     // 延焼: what is left goes on into the next group (never past a boss)
@@ -798,7 +896,7 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
       nextFoes(r);
     }
   }
-  r.totalDamage += damage - Math.max(0, left);
+  r.totalDamage += dealt;
   // 一網打尽: a whole group beaten by one firing gives time (not the boss, not the lone goblin)
   if (!bossKilled && sweepSize > 1 && killed.length >= sweepSize && r.foes.length === 0) {
     r.sweeps++;
@@ -845,9 +943,32 @@ function consume(s: TraceState, effect: ConsumableEffect): boolean {
       settle(s, r, bossKilled);
       return true;
     }
+    case 'rally':
+      if (s.rally) return false;
+      s.rally = true;
+      return true;
+    case 'critUp':
+      s.luckLeft = TRACE.gear.luck;
+      return true;
     default:
       return false;
   }
+}
+
+/**
+ * Pick the run up after the hero fell (the reward of an ad): once a run, full HP and `seconds`
+ * more. Never in a ranked run. False: nothing to pick up
+ */
+export function traceRevive(s: TraceState, seconds: number): boolean {
+  const r = s.run;
+  if (!r || !s.over || r.reason !== 'dead' || s.revived || r.noItems) return false;
+  s.revived = true;
+  s.over = false;
+  delete r.reason;
+  s.heroHp = s.heroMax;
+  r.timeLeft += seconds;
+  s.inputs.push({ t: s.ticks, k: 'revive' });
+  return true;
 }
 
 /** Enemies that reach the hero: the front two, and the back row */
@@ -862,6 +983,8 @@ function regionTick(s: TraceState, r: RegionRun, dt: number): EnemyHit[] {
   r.stopLeft -= stopped;
   dt -= stopped;
   if (dt <= 0) return out;
+  s.wardLeft = Math.max(0, s.wardLeft - dt);
+  s.luckLeft = Math.max(0, s.luckLeft - dt);
   r.timeLeft -= dt;
   if (r.timeLeft <= 0) {
     r.timeLeft = 0;
@@ -920,8 +1043,9 @@ function regionTick(s: TraceState, r: RegionRun, dt: number): EnemyHit[] {
         f.atk * (f.statuses.has('bound') ? 1 - LIGHT_DARK.boundAtkDown : 1) * (1 - sk(s, 'taken')),
       );
       const blocked = Math.min(s.shield, damage);
-      s.shield -= blocked;
+      if (s.wardLeft <= 0) s.shield -= blocked;
       s.heroHp = Math.max(0, s.heroHp - (damage - blocked));
+      s.counter = Math.min(s.heroMax * TRACE.gear.counterCap, s.counter + damage);
       out.push({ damage, blocked, from: f.defId });
       if (s.heroHp <= 0) {
         s.over = true;
@@ -1001,6 +1125,11 @@ function fire(
     (guardGear
       ? 1 + sk(s, 'guardGear')
       : (s.run?.attackMult ?? 1) * (arm >= 0 ? 1 + sk(s, `arm${arm}` as SkillFxKey) : 1));
+  const G = TRACE.gear;
+  // 双剣 strikes twice: its pieces count double for what a long trace earns, and start a step ahead
+  const twice = (wdef.hits ?? 1) - 1;
+  const len = cells.length * (1 + twice);
+  const weight = gearWeight(wdef);
   const again = kind === 'trace' && s.lastTraced === defId;
   if (kind === 'trace') s.lastTraced = defId;
 
@@ -1016,8 +1145,10 @@ function fire(
   }
   const all =
     (kind === 'cascade' ? TRACE.cascadeMult * (1 + sk(s, 'cascade')) : 1) *
-    (kind === 'trace' && cells.length >= TRACE.relic.fistMin ? 1 + sk(s, 'long') : 1) *
-    (kind === 'trace' && cells.length <= 2 ? 1 + sk(s, 'short') : 1) *
+    (kind === 'trace' && len >= TRACE.relic.fistMin ? 1 + sk(s, 'long') : 1) *
+    (kind === 'trace' && len <= 2 ? 1 + sk(s, 'short') : 1) *
+    (weight === 'heavy' ? (len >= G.heavyMin ? G.heavyLong : G.heavyShort) : 1) *
+    (1 + s.rise * G.rise) *
     (again ? 1 + sk(s, 'repeat') : 1) *
     (tech ? TECHNIQUE_MULT + sk(s, 'finisher') : 1);
 
@@ -1026,7 +1157,7 @@ function fire(
   const paid = new Set<RelicId>();
   const has = (id: RelicId) => s.relics.includes(id);
   const traced = kind === 'trace';
-  const long = traced && has('fist') && cells.length >= R.fistMin;
+  const long = traced && has('fist') && len >= R.fistMin;
   if (long) paid.add('fist');
   const { w: bw } = TRACE.board;
 
@@ -1034,11 +1165,12 @@ function fire(
   let boosted = false;
   cells.forEach((cell, i) => {
     const p = s.cells[cell]!;
-    let step = ipow(TRACE.growth, i) * all * (long ? R.fist : 1);
+    let step = ipow(TRACE.growth, i + twice) * all * (long ? R.fist : 1);
     if (traced && i > 0) {
       const prev = cells[i - 1]!;
       if (prev % bw !== cell % bw && Math.floor(prev / bw) !== Math.floor(cell / bw)) {
         step *= 1 + sk(s, 'diag');
+        if (wdef.critBonus) step *= G.holyDiag;
         if (has('eye')) {
           step *= R.eye;
           paid.add('eye');
@@ -1066,6 +1198,11 @@ function fire(
       guard: Math.round((guardGear ? own : 0) + guardAdd * step),
     });
   });
+  // カウンターシールド gives back what the hero took since it last fired
+  if (wdef.counter && s.counter > 0) {
+    hits[hits.length - 1]!.damage += Math.round(s.counter * wdef.counter);
+    s.counter = 0;
+  }
   const damage = hits.reduce((a, h) => a + h.damage, 0);
   let guard = hits.reduce((a, h) => a + h.guard, 0);
   if (!traced && has('ward')) {
@@ -1073,10 +1210,22 @@ function fire(
     paid.add('ward');
   }
   let heal = 0;
-  if (traced && has('fang') && cells.length >= R.fangMin && damage > 0) {
+  if (traced && has('fang') && len >= R.fangMin && damage > 0) {
     heal = Math.min(s.heroMax - s.heroHp, Math.round(damage * R.fang));
     s.heroHp += heal;
     paid.add('fang');
+  }
+  if (wdef.lifesteal && damage > 0) {
+    const more = Math.min(s.heroMax - s.heroHp, Math.round(damage * wdef.lifesteal));
+    s.heroHp += more;
+    heal += more;
+  }
+  if (wdef.guardAll) s.wardLeft = G.ward;
+  if (kind === 'cascade' && s.set.some((it) => it && getItemDef(it.defId).riseTo))
+    s.rise = Math.min(G.riseMax, s.rise + 1);
+  if (traced && weight === 'light') {
+    if (s.run) s.run.stopLeft = Math.max(s.run.stopLeft, G.lightStop);
+    else s.clock += G.lightStop;
   }
 
   // Arrows: a boost on each piece pointed at that stays on the board
@@ -1214,7 +1363,18 @@ export function traceFire(s: TraceState, path: readonly number[]): TraceWave[] |
   if (!validPath(s, path)) return null;
   s.inputs.push({ t: s.ticks, k: 'fire', path: path.slice() });
   const fresh = new Set<number>();
-  const waves = [fire(s, 'trace', path, fresh)];
+  let cells = path;
+  if (s.rally) {
+    // 号令の角笛: every other piece of the weapon on the board joins, in reading order
+    s.rally = false;
+    const slot = s.cells[path[0]!]!.slot;
+    const on = new Set(path);
+    cells = [
+      ...path,
+      ...s.cells.map((p, c) => (p.slot === slot && !on.has(c) ? c : -1)).filter((c) => c >= 0),
+    ];
+  }
+  const waves = [fire(s, 'trace', cells, fresh)];
   while (waves.length < TRACE.maxWaves) {
     const g = cascadeGroup(s, fresh);
     if (!g) break;
@@ -1306,15 +1466,18 @@ export function replayTrace(cfg: TraceRunConfig, inputs: readonly TraceInput[]):
       if (s.over || s.offer) return null;
       traceStep(s);
     }
-    if (s.over) return null;
+    // The hero fell on this very tick: only picking the run up may follow
+    if (s.over && inp.k !== 'revive') return null;
     const ok =
-      inp.k === 'fire'
-        ? traceFire(s, inp.path) !== null
-        : inp.k === 'relic'
-          ? takeRelic(s, inp.id)
-          : inp.k === 'use'
-            ? traceConsume(s, inp.effect)
-            : traceRetreat(s);
+      inp.k === 'revive'
+        ? traceRevive(s, MONETIZE.reviveSeconds)
+        : inp.k === 'fire'
+          ? traceFire(s, inp.path) !== null
+          : inp.k === 'relic'
+            ? takeRelic(s, inp.id)
+            : inp.k === 'use'
+              ? traceConsume(s, inp.effect)
+              : traceRetreat(s);
     if (!ok) return null;
   }
   // After the last input the clock runs out by itself (or the hero falls)

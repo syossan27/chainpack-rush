@@ -471,6 +471,41 @@ export const UI: Dict = {
   '盾 {n}': 'Perisai {n}',
   なぞった順: 'Urutan',
   'れんさ ×{n}': 'Rantai ×{n}',
+  '体験おわり！': 'Demo Selesai!',
+  '借りた伝説の装備は、お返ししたよ\n（体験なので戦利品はなし）':
+    'Perlengkapan legendaris pinjaman sudah dikembalikan.\n(Ini demo, jadi tak ada jarahan.)',
+  自分で出撃: 'Giliranmu!',
+  'これが、いちばん強い姿の力！\n最大{step}個なぞって、{damage}ダメージ！':
+    'Inilah kekuatan wujud terkuatmu!\nMenelusuri sampai {step} keping dan {damage} damage!',
+  'ここからは自分の装備で冒険しよう。\n装備とスキルを集めて、いつかこの姿に！\n「自分で出撃」を押してね':
+    'Mulai sekarang, bertualanglah dengan perlengkapanmu sendiri. Kumpulkan perlengkapan dan keahlian, suatu hari kamu akan sekuat ini! Ketuk "Giliranmu!"',
+  '最初の出撃は、伝説の装備を借りた体験だよ。\nスキルも強化もぜんぶそろった、\nいちばん強い姿で戦ってみよう！':
+    'Ekspedisi pertamamu adalah demo dengan perlengkapan legendaris pinjaman.\nBertarunglah dalam wujud terkuat, dengan semua keahlian dan peningkatan!',
+  '残り時間。0になるか、HPがなくなると終わり': 'Sisa waktu. Selesai saat 0 atau HP habis',
+  '再開する（HP全回復・+{sec}秒）': 'Bangkit (HP penuh, +{sec} dtk)',
+  '▶ 広告を見て再開（HP全回復・+{sec}秒）': '▶ Tonton Iklan & Bangkit (HP penuh, +{sec} dtk)',
+  '復活！': 'Bangkit!',
+  あきらめる: 'Menyerah',
+  '1回のランで1回だけ再開できます': 'Kamu bisa bangkit sekali per ekspedisi',
+  '敵を倒した余りのダメージは、×{x} になって後ろへ抜ける':
+    'Sisa damage setelah mengalahkan musuh menembus ke belakang dengan ×{x}',
+  前の2体に同じダメージ: '2 musuh terdepan menerima damage yang sama',
+  '後ろの1体にも{pct}%のダメージ': 'Musuh di belakangnya juga menerima {pct}% damage',
+  '群れの全員に{pct}%ずつのダメージ': 'Setiap musuh di kawanan menerima {pct}% damage',
+  'この駒は2個分に数え、倍率は1つ先から始まる':
+    'Keping ini dihitung sebagai 2, dan penggandanya mulai satu langkah lebih maju',
+  '{n}個以上の発火は ×{long}、それより短いと ×{short}':
+    'Memicu {n} keping atau lebih: ×{long}; kurang dari itu: ×{short}',
+  'なぞったあと、敵と時間が{s}秒止まる': 'Setelah ditelusuri, musuh dan waktu berhenti {s} dtk',
+  'ななめにつないだ駒は ×{x}': 'Keping yang disambung diagonal: ×{x}',
+  '与えたダメージの{pct}%だけHPを回復': 'Memulihkan HP sebesar {pct}% dari damage yang diberikan',
+  'ボスへのダメージ ×{x}': 'Damage ke bos ×{x}',
+  '受けたダメージをためて、発火すると前の敵へ返す':
+    'Menyimpan damage yang diterima, lalu membalasnya ke musuh terdepan saat dipicu',
+  'セットにあると、勝手に発火するたびにダメージ +{pct}%（最大 +{max}%）':
+    'Jika ada di set: damage +{pct}% tiap ada yang aktif sendiri (maks. +{max}%)',
+  '発火から{s}秒、盾が攻撃を受けても減らない':
+    'Selama {s} dtk setelah dipicu, perisai tidak berkurang saat diserang',
   '最大なぞり {step}個・最大ダメージ {damage}': 'Jejak maks. {step} · Damage maks. {damage}',
   '・同じ装備・同じレアリティを3つ集めると、鍛冶屋の「合成」（倉庫の詳細カードからも）で1つ上のレアリティを狙えます。成功率はコモン→レア80%（20G）、レア→エピック50%（100G）、エピック→レジェンド25%（500G）。失敗すると、材料と同じレアリティのランダムな装備が1つ手に入ります。矢印の向きは新しく決まります。':
     '• Kumpulkan 3 item yang sama dengan kelangkaan yang sama, lalu pakai "Fusi" di Pandai Besi (atau di kartu detail di Gudang) untuk mencoba naik ke kelangkaan berikutnya. Peluang berhasil: Biasa→Langka 80% (20G), Langka→Epik 50% (100G), Epik→Legendaris 25% (500G). Kalau gagal, kamu dapat 1 item acak dengan kelangkaan yang sama. Arah panah diacak ulang.',

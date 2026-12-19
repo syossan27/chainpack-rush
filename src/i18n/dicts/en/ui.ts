@@ -468,6 +468,41 @@ export const UI: Dict = {
   '盾 {n}': 'Shield {n}',
   なぞった順: 'Traced',
   'れんさ ×{n}': 'Chain ×{n}',
+  '体験おわり！': 'Demo Complete!',
+  '借りた伝説の装備は、お返ししたよ\n（体験なので戦利品はなし）':
+    'The borrowed legendary gear has been returned.\n(It was a demo, so no loot.)',
+  自分で出撃: 'Your Turn!',
+  'これが、いちばん強い姿の力！\n最大{step}個なぞって、{damage}ダメージ！':
+    "That's the power of your strongest form!\nTraced up to {step} pieces for {damage} damage!",
+  'ここからは自分の装備で冒険しよう。\n装備とスキルを集めて、いつかこの姿に！\n「自分で出撃」を押してね':
+    'From here on, adventure with your own gear. Collect gear and skills, and someday you\'ll be this strong! Tap "Your Turn!"',
+  '最初の出撃は、伝説の装備を借りた体験だよ。\nスキルも強化もぜんぶそろった、\nいちばん強い姿で戦ってみよう！':
+    'Your first run is a demo with borrowed legendary gear.\nFight in your strongest form, with every skill and upgrade!',
+  '残り時間。0になるか、HPがなくなると終わり': 'Time left. It ends at 0 or when your HP runs out',
+  '再開する（HP全回復・+{sec}秒）': 'Revive (full HP, +{sec}s)',
+  '▶ 広告を見て再開（HP全回復・+{sec}秒）': '▶ Watch Ad to Revive (full HP, +{sec}s)',
+  '復活！': 'Revived!',
+  あきらめる: 'Give Up',
+  '1回のランで1回だけ再開できます': 'You can revive once per run',
+  '敵を倒した余りのダメージは、×{x} になって後ろへ抜ける':
+    'Leftover damage from a kill carries on to the enemies behind at ×{x}',
+  前の2体に同じダメージ: 'The 2 enemies in front take the same damage',
+  '後ろの1体にも{pct}%のダメージ': 'The enemy behind also takes {pct}% damage',
+  '群れの全員に{pct}%ずつのダメージ': 'Every enemy in the pack takes {pct}% damage',
+  'この駒は2個分に数え、倍率は1つ先から始まる':
+    'This piece counts as 2, and its multiplier starts one step ahead',
+  '{n}個以上の発火は ×{long}、それより短いと ×{short}':
+    'Firing {n} or more: ×{long}; fewer: ×{short}',
+  'なぞったあと、敵と時間が{s}秒止まる': 'After you trace it, enemies and the timer stop for {s}s',
+  'ななめにつないだ駒は ×{x}': 'Pieces joined diagonally: ×{x}',
+  '与えたダメージの{pct}%だけHPを回復': 'Heals HP equal to {pct}% of damage dealt',
+  'ボスへのダメージ ×{x}': 'Damage to bosses ×{x}',
+  '受けたダメージをためて、発火すると前の敵へ返す':
+    'Stores the damage you take and returns it to the front enemy when fired',
+  'セットにあると、勝手に発火するたびにダメージ +{pct}%（最大 +{max}%）':
+    'While in your set: damage +{pct}% each time pieces fire on their own (max +{max}%)',
+  '発火から{s}秒、盾が攻撃を受けても減らない':
+    "For {s}s after firing, your shield doesn't shrink when hit",
   '最大なぞり {step}個・最大ダメージ {damage}': 'Longest trace {step} · Max damage {damage}',
   '・同じ装備・同じレアリティを3つ集めると、鍛冶屋の「合成」（倉庫の詳細カードからも）で1つ上のレアリティを狙えます。成功率はコモン→レア80%（20G）、レア→エピック50%（100G）、エピック→レジェンド25%（500G）。失敗すると、材料と同じレアリティのランダムな装備が1つ手に入ります。矢印の向きは新しく決まります。':
     '• Collect 3 of the same item at the same rarity and use "Fuse" at the Smith (or on a details card in Storage) to aim for the next rarity. Success rates: Common→Rare 80% (20G), Rare→Epic 50% (100G), Epic→Legendary 25% (500G). If it fails, you get 1 random item of the same rarity. The arrow directions are rolled anew.',

@@ -326,8 +326,6 @@ export const DATA: Dict = {
     "Accumule les dégâts que tu subis et, quand une chaîne le traverse, les renvoie d'un coup à l'ennemi de devant (plus fort en fin de chaîne et avec une rareté plus haute). +18 de Défense.",
   'カウンター！': 'Riposte !',
   号令: 'Ralliement',
-  '足元のゲージを即満タンにし、次の起点を今すぐ発火。連鎖中は使えない。':
-    'Remplit aussitôt la jauge sous le héros et déclenche tout de suite la prochaine Origine. Inutilisable pendant une chaîne.',
   時止め: 'Arrêt du temps',
   '3秒間、敵の行動を止める。': 'Fige tous les ennemis pendant 3 secondes.',
   油の大樽: "Tonneau d'huile",
@@ -340,7 +338,6 @@ export const DATA: Dict = {
   '画面内の全敵に60ダメージ（攻撃倍率の強化が乗る）。':
     "Inflige 60 dégâts à tous les ennemis à l'écran (augmentés par l'amélioration Multiplicateur d'attaque).",
   幸運の硬貨: 'Pièce porte-bonheur',
-  '8秒間、会心率+30%。': 'Taux critique +30% pendant 8 secondes.',
   回復薬: 'Potion de soin',
   'HPを40回復。': 'Rend 40 HP.',
   物理: 'Physique',
@@ -487,6 +484,10 @@ export const DATA: Dict = {
   コウモリを次々に5体まで呼ぶ: "Appelle sans cesse des chauves-souris, jusqu'à 5",
   '毎秒HPが回復する（長くなぞって一気に削る）':
     "Récupère des HP chaque seconde (trace long pour l'achever d'un coup)",
+  '次のなぞりは、盤面にある同じ武器をぜんぶ巻き込んで発火する。':
+    'Ton prochain tracé entraîne toutes les armes identiques du plateau et les déclenche.',
+  '8秒間、落ちてくる駒がすべて強化つきになる。':
+    'Pendant 8 secondes, toutes les pièces qui tombent arrivent renforcées.',
   二度鳴りの鈴: "Cloche d'écho",
   鈴: 'Cl',
   '2回攻撃する': 'Attaque 2 fois',

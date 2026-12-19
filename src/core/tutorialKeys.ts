@@ -5,6 +5,7 @@ export const TUTORIAL_KEYS = [
   'home',
   'stage',
   'run',
+  'demoEnd',
   'result',
   'loadoutGo',
   'board',
@@ -20,6 +21,9 @@ export const TUTORIAL_KEYS = [
 ] as const;
 
 export type TutorialKey = (typeof TUTORIAL_KEYS)[number];
+
+/** 最初の出撃の体験ラン（最強の姿を借りて遊ぶ）。済んだら tutorialSeen に入る。スキップでは飛ばさない */
+export const DEMO_KEY = 'demo';
 
 /** Stored by "スキップ": also hides guides added in later versions */
 export const SKIP_ALL = 'skipAll';

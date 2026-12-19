@@ -476,6 +476,42 @@ export const UI: Dict = {
   '盾 {n}': 'Bouclier {n}',
   なぞった順: 'Tracées',
   'れんさ ×{n}': 'Chaîne ×{n}',
+  '体験おわり！': 'Démo terminée !',
+  '借りた伝説の装備は、お返ししたよ\n（体験なので戦利品はなし）':
+    "L'équipement légendaire prêté a été rendu.\n(C'était une démo : pas de butin.)",
+  自分で出撃: 'À toi !',
+  'これが、いちばん強い姿の力！\n最大{step}個なぞって、{damage}ダメージ！':
+    "Voilà la puissance de ta forme la plus forte !\nJusqu'à {step} pièces tracées et {damage} dégâts !",
+  'ここからは自分の装備で冒険しよう。\n装備とスキルを集めて、いつかこの姿に！\n「自分で出撃」を押してね':
+    "Maintenant, pars à l'aventure avec ton propre équipement. Collectionne équipement et compétences, et un jour tu seras aussi fort ! Touche « À toi ! »",
+  '最初の出撃は、伝説の装備を借りた体験だよ。\nスキルも強化もぜんぶそろった、\nいちばん強い姿で戦ってみよう！':
+    'Ta première expédition est une démo avec un équipement légendaire prêté.\nCombats sous ta forme la plus forte, avec toutes les compétences et améliorations !',
+  '残り時間。0になるか、HPがなくなると終わり': "Temps restant. C'est fini à 0 ou sans HP",
+  '再開する（HP全回復・+{sec}秒）': 'Ressusciter (HP max, +{sec} s)',
+  '▶ 広告を見て再開（HP全回復・+{sec}秒）': '▶ Pub : ressusciter (HP max, +{sec} s)',
+  '復活！': 'Ressuscité !',
+  あきらめる: 'Abandonner',
+  '1回のランで1回だけ再開できます': 'Tu peux ressusciter une fois par expédition',
+  '敵を倒した余りのダメージは、×{x} になって後ろへ抜ける':
+    'Les dégâts en trop après avoir battu un ennemi passent aux suivants avec ×{x}',
+  前の2体に同じダメージ: 'Les 2 ennemis de devant subissent les mêmes dégâts',
+  '後ろの1体にも{pct}%のダメージ': "L'ennemi de derrière subit aussi {pct}% des dégâts",
+  '群れの全員に{pct}%ずつのダメージ': 'Chaque ennemi du groupe subit {pct}% des dégâts',
+  'この駒は2個分に数え、倍率は1つ先から始まる':
+    'Cette pièce compte pour 2 et son multiplicateur commence un cran plus loin',
+  '{n}個以上の発火は ×{long}、それより短いと ×{short}':
+    'Déclencher {n} pièces ou plus : ×{long} ; moins : ×{short}',
+  'なぞったあと、敵と時間が{s}秒止まる':
+    "Après l'avoir tracée, les ennemis et le temps s'arrêtent {s} s",
+  'ななめにつないだ駒は ×{x}': 'Pièces reliées en diagonale : ×{x}',
+  '与えたダメージの{pct}%だけHPを回復': 'Récupère des HP égaux à {pct}% des dégâts infligés',
+  'ボスへのダメージ ×{x}': 'Dégâts aux boss ×{x}',
+  '受けたダメージをためて、発火すると前の敵へ返す':
+    "Accumule les dégâts subis et les renvoie à l'ennemi de devant au déclenchement",
+  'セットにあると、勝手に発火するたびにダメージ +{pct}%（最大 +{max}%）':
+    'Dans ton set : dégâts +{pct}% à chaque déclenchement automatique (max +{max}%)',
+  '発火から{s}秒、盾が攻撃を受けても減らない':
+    'Pendant {s} s après le déclenchement, le bouclier ne baisse pas sous les attaques',
   '最大なぞり {step}個・最大ダメージ {damage}': 'Tracé max {step} · Dégâts max {damage}',
   '・同じ装備・同じレアリティを3つ集めると、鍛冶屋の「合成」（倉庫の詳細カードからも）で1つ上のレアリティを狙えます。成功率はコモン→レア80%（20G）、レア→エピック50%（100G）、エピック→レジェンド25%（500G）。失敗すると、材料と同じレアリティのランダムな装備が1つ手に入ります。矢印の向きは新しく決まります。':
     "• Réunis 3 exemplaires du même objet de même rareté et utilise « Fusionner » à la Forge (ou depuis la fiche d'un objet dans la Réserve) pour viser la rareté supérieure. Taux de réussite : Commun→Rare 80% (20G), Rare→Épique 50% (100G), Épique→Légendaire 25% (500G). En cas d'échec, tu obtiens 1 objet aléatoire de même rareté. Le sens des flèches est tiré à nouveau.",
