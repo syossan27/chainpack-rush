@@ -6,6 +6,7 @@ import {
   enemyAttack,
   newTrace,
   reachableTechniques,
+  takeRelic,
   traceCandidates,
   traceFire,
   traceTick,
@@ -210,6 +211,64 @@ describe('falling', () => {
       }
     }
     expect(seen).toBe(true);
+  });
+});
+
+describe('relics', () => {
+  // Row 0: three swords in a line; row 1: a fourth under the third (a diagonal from the second)
+  const rows = () => {
+    const r = QUIET.map((x) => x.slice());
+    r[0]![1] = 0;
+    r[1]![3] = 0;
+    return r;
+  };
+  const p = basePower(SET[0]!);
+  const plain = (path: number[]) => traceFire(run(SET, rows()), path)![0]!;
+
+  it('bell: the last piece of a trace fires twice', () => {
+    const s = run(SET, rows());
+    s.relics = ['bell'];
+    const w = traceFire(s, [0, 1, 2])![0]!;
+    expect(w.hits[2]!.damage).toBe(Math.round(p * TRACE.growth ** 2 * 2));
+    expect(w.hits[0]!.damage).toBe(p);
+    expect(w.relics).toEqual(['bell']);
+  });
+
+  it('eye: only a piece reached by a diagonal step hits harder', () => {
+    const s = run(SET, rows());
+    s.relics = ['eye'];
+    const w = traceFire(s, [0, 1, 2, W + 3])![0]!;
+    const base = plain([0, 1, 2, W + 3]);
+    expect(w.hits.slice(0, 3).map((h) => h.damage)).toEqual(
+      base.hits.slice(0, 3).map((h) => h.damage),
+    );
+    expect(w.hits[3]!.damage).toBe(Math.round(p * TRACE.growth ** 3 * TRACE.relic.eye));
+  });
+
+  it('fist: nothing for a short trace; fang heals from a long enough one', () => {
+    const s = run(SET, rows());
+    s.relics = ['fist', 'fang'];
+    s.heroHp = 1;
+    const w = traceFire(s, [0, 1, 2, W + 3])![0]!;
+    expect(w.damage).toBe(plain([0, 1, 2, W + 3]).damage);
+    expect(w.relics).toEqual(['fang']);
+    expect(w.heal).toBe(Math.round(w.damage * TRACE.relic.fang));
+    expect(s.heroHp).toBe(1 + w.heal);
+  });
+
+  it('are offered after every few enemies, and the run waits for the answer', () => {
+    const s = run(SET, QUIET);
+    s.level = TRACE.relic.every;
+    s.enemyHp = 1;
+    traceFire(s, [4 * W]);
+    expect(s.offer).toHaveLength(TRACE.relic.offer);
+    expect(traceFire(s, [4 * W + 1])).toBeNull();
+    expect(traceTick(s, 100)).toEqual([]);
+    expect(takeRelic(s, 'sweep')).toBe(false);
+    const pick = s.offer![0]!;
+    expect(takeRelic(s, pick)).toBe(true);
+    expect(s.relics).toEqual([pick]);
+    expect(s.offer).toBeNull();
   });
 });
 

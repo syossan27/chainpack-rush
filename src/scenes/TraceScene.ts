@@ -10,6 +10,7 @@ import {
   enemyAttack,
   newTrace,
   reachableTechniques,
+  takeRelic,
   traceCandidates,
   traceFire,
   traceTick,
@@ -18,6 +19,7 @@ import {
   type TraceWave,
 } from '../core/trace';
 import type { ItemInstance } from '../core/types';
+import { getRelic, type RelicId } from '../data/relics';
 import { getTechnique } from '../data/techniques';
 import { t } from '../i18n';
 import { hapticLight, hapticMedium } from '../platform/haptics';
@@ -56,6 +58,28 @@ function candidates(): ItemInstance[] {
   return onBoard.concat(traceCandidates(save.inventory).filter((i) => !kinds.has(i.defId)));
 }
 
+/** What a relic pays for in this battle */
+function relicLine(id: RelicId, s: TraceState): string {
+  const R = TRACE.relic;
+  switch (id) {
+    case 'bell':
+      return t('なぞりの最後の駒が2回発火する');
+    case 'fist':
+      return t('{n}つ以上なぞるとダメージ ×{v}', { n: R.fistMin, v: R.fist });
+    case 'eye':
+      return t('斜めにつないだ駒のダメージ ×{v}', { v: R.eye });
+    case 'ward':
+      return t('勝手に発火するたびに盾 +{v}', { v: Math.round(s.unit * R.ward) });
+    case 'fang':
+      return t('{n}つ以上なぞると、与えたダメージの{v}%を回復', {
+        n: R.fangMin,
+        v: Math.round(R.fang * 100),
+      });
+    default:
+      return '';
+  }
+}
+
 interface Sprite {
   root: Phaser.GameObjects.Container;
   marks: Phaser.GameObjects.Graphics;
@@ -81,6 +105,7 @@ export class TraceScene extends Phaser.Scene {
   private heroBar!: Bar;
   private note!: Phaser.GameObjects.Text;
   private historyRow!: Phaser.GameObjects.Container;
+  private relicRow!: Phaser.GameObjects.Container;
   private setRow!: Phaser.GameObjects.Container;
 
   constructor() {
@@ -104,6 +129,7 @@ export class TraceScene extends Phaser.Scene {
       .setOrigin(1, 0.5);
     this.enemyBar = new Bar(this, 48, 166, W - 96, 26, 'red');
     this.historyRow = this.add.container(0, 238);
+    this.relicRow = this.add.container(0, 238);
 
     panel(
       this,
@@ -157,7 +183,7 @@ export class TraceScene extends Phaser.Scene {
     if (first) {
       this.ended = true;
       this.showPicker();
-    }
+    } else if (this.s.offer) this.showRelics(true);
   }
 
   override update(_time: number, delta: number): void {
@@ -348,6 +374,92 @@ export class TraceScene extends Phaser.Scene {
     );
   }
 
+  /** The relics on offer (pick one or pass), or the ones held (to read) */
+  private showRelics(offer: boolean): void {
+    if (this.picking) return;
+    const list = offer ? (this.s.offer ?? []) : this.s.relics;
+    if (!list.length) return;
+    this.picking = true;
+    this.cancelPath();
+    const root = this.add.container(0, 0).setDepth(2000);
+    const close = () => {
+      root.destroy();
+      this.picking = false;
+      this.refreshRelics();
+    };
+    root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.75).setInteractive());
+    root.add(panel(this, W / 2, H / 2, W - 60, 640, 'panel'));
+    root.add(ribbon(this, W / 2, H / 2 - 270, offer ? t('遺物を選ぶ') : t('遺物')));
+    list.forEach((id, i) => {
+      const def = getRelic(id)!;
+      const y = H / 2 - 170 + i * 124;
+      const card = panel(this, W / 2, y, W - 110, 110, 'inset');
+      root.add(card);
+      root.add(this.relicBadge(100, y, id, 34));
+      root.add(this.add.text(150, y - 34, t(def.name), textStyle(26, COLORS.gold)));
+      root.add(fitText(this.add.text(150, y + 4, relicLine(id, this.s), textStyle(20)), W - 220));
+      if (offer) {
+        const zone = this.add.zone(W / 2, y, W - 110, 110).setInteractive();
+        zone.on('pointerup', () => {
+          takeRelic(this.s, id);
+          sfx('openLegend');
+          hapticMedium();
+          close();
+        });
+        root.add(zone);
+      }
+    });
+    root.add(
+      new Button(
+        this,
+        W / 2,
+        H / 2 + 250,
+        offer ? t('見送る') : t('閉じる'),
+        () => {
+          if (offer) takeRelic(this.s, null);
+          close();
+        },
+        { width: 240, height: 72, skin: 'gray' },
+      ),
+    );
+  }
+
+  private relicBadge(x: number, y: number, id: RelicId, r: number): Phaser.GameObjects.Container {
+    const c = this.add.container(x, y);
+    const g = this.add.graphics();
+    g.fillStyle(0x3a2c14, 1).fillCircle(0, 0, r);
+    g.lineStyle(3, 0xffd84a, 1).strokeCircle(0, 0, r);
+    c.add(g);
+    c.add(
+      this.add
+        .text(0, 0, t(getRelic(id)!.mark), textStyle(Math.round(r), '#fff2c0'))
+        .setOrigin(0.5),
+    );
+    return c;
+  }
+
+  /** The relics held, at the right of the history row; tap to read them */
+  private refreshRelics(): void {
+    this.relicRow.removeAll(true);
+    const n = this.s.relics.length;
+    if (!n) return;
+    this.s.relics.forEach((id, i) => {
+      const b = this.relicBadge(W - 70 - (n - 1 - i) * 58, 0, id, 24);
+      b.setName(id);
+      this.relicRow.add(b);
+    });
+    const zone = this.add.zone(W - 70 - ((n - 1) * 58) / 2, 0, n * 58 + 20, 60).setInteractive();
+    zone.on('pointerup', () => this.showRelics(false));
+    this.relicRow.add(zone);
+  }
+
+  /** A held relic's badge jumps when it pays */
+  private flashRelic(id: RelicId): void {
+    const b = this.relicRow.getByName(id);
+    if (b)
+      this.tweens.add({ targets: b, scale: 1.5, duration: 110, yoyo: true, ease: 'Quad.easeOut' });
+  }
+
   // ----- drawing -----
 
   private makeSprite(id: number, slot: number, x: number, y: number): Sprite {
@@ -409,6 +521,7 @@ export class TraceScene extends Phaser.Scene {
     });
     this.refreshBars();
     this.refreshHistory();
+    this.refreshRelics();
     this.note.setText(t('同じ武器をなぞって、指を離すと発火'));
   }
 
@@ -575,6 +688,8 @@ export class TraceScene extends Phaser.Scene {
         if (h.guard) this.float(cx(h.cell), cy(h.cell) + 24, `+${h.guard}`, '#9fd0ff');
         await this.wait(70);
       }
+      for (const id of w.relics) this.flashRelic(id);
+      if (w.heal) this.float(W / 2, 900, `+${w.heal}`, '#8cf08c', 30);
       if (w.damage) {
         this.float(W / 2, 200, `${w.damage}`, tech ? '#ff9a4a' : '#ffffff', tech ? 52 : 40);
         sfx(tech ? 'explode' : 'hit');
@@ -634,6 +749,7 @@ export class TraceScene extends Phaser.Scene {
     bestLevel = Math.max(bestLevel, this.s.level);
     this.busy = false;
     this.rebuild();
+    if (this.s.offer) this.showRelics(true);
   }
 
   /** The full HP of the enemy a wave beat (the wave itself carries the next enemy's) */

@@ -1,7 +1,7 @@
 // Bots for the trial 「なぞり」 (core/trace.ts): how far a greedy player gets, and where the damage
 // comes from. Usage: npx tsx tools/traceBot.ts   (RUNS=200, CASCADE_MIN=4 to try another rule)
 import { Rng } from '../src/core/rng';
-import { TRACE, longestPath, newTrace, traceFire, traceTick } from '../src/core/trace';
+import { TRACE, longestPath, newTrace, takeRelic, traceFire, traceTick } from '../src/core/trace';
 import type { Dir, ItemInstance } from '../src/core/types';
 
 const RUNS = Number(process.env.RUNS ?? 200);
@@ -65,6 +65,12 @@ for (const [name, ids] of Object.entries(SETS)) {
       traceTick(s, moveTime(path.length));
       if (s.over) break;
       traceFire(s, path);
+      // RELICS=0: pass every offer; RELICS=<id>: take that one when offered; else the first
+      if (s.offer) {
+        const want = process.env.RELICS;
+        if (want === '0') takeRelic(s, null);
+        else takeRelic(s, s.offer.find((id) => id === want) ?? (want ? null : s.offer[0]!));
+      }
     }
     const st = s.stats;
     levels.push(s.level);

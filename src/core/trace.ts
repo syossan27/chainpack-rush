@@ -4,9 +4,13 @@
 // paid out when that piece fires later. New pieces that land into a big enough group fire by
 // themselves. The enemy attacks on its own clock. Pure: no Phaser; in memory only, never in the save.
 //
+// Relics (run only): every `relic.every` enemies beaten, the run stops and offers some. A relic
+// does not sit on a cell or a weapon; it pays for a way of tracing (see TRACE_RELICS).
+//
 // Order of one firing: damage → boosts to the arrows' targets that stay → the fired pieces and the
 // × pieces beside them leave → fall → refill → groups holding a new piece fire (and so on).
 import { getItemDef } from '../data/items';
+import type { RelicId } from '../data/relics';
 import { TECHNIQUES, TECHNIQUE_MULT, type TechniqueDef } from '../data/techniques';
 import { Rng } from './rng';
 import type { Dir, Element, ItemInstance } from './types';
@@ -41,6 +45,23 @@ export const TRACE = {
   enemyInterval: 3.5,
   /** Waves one move may run (a guard against an endless cascade) */
   maxWaves: 30,
+  relic: {
+    /** An offer after every this many enemies beaten */
+    every: 3,
+    /** Relics offered at once, and held at most */
+    offer: 3,
+    max: 3,
+    /** fist: a trace this long hits for ×fist */
+    fistMin: 6,
+    fist: 1.5,
+    /** eye: a piece reached by a diagonal step hits for ×eye */
+    eye: 1.5,
+    /** ward: shield for each firing that started by itself, in units */
+    ward: 1,
+    /** fang: a trace this long heals this share of its damage */
+    fangMin: 4,
+    fang: 0.1,
+  },
 } as const;
 
 const STEP: Record<Dir, readonly [number, number]> = {
@@ -49,6 +70,9 @@ const STEP: Record<Dir, readonly [number, number]> = {
   down: [0, 1],
   left: [-1, 0],
 };
+
+/** The relics this battle has, each paying for a way of tracing (names: data/relics.ts) */
+export const TRACE_RELICS: readonly RelicId[] = ['bell', 'fist', 'eye', 'ward', 'fang'];
 
 export type BoostKind = 'element' | 'power' | 'guard';
 export interface Boost {
@@ -97,6 +121,10 @@ export interface TraceState {
   history: string[];
   best: number;
   over: boolean;
+  /** Relics held for this run */
+  relics: RelicId[];
+  /** The relics on offer: the run waits (no tracing, no enemy clock) until takeRelic */
+  offer: RelicId[] | null;
   stats: TraceStats;
 }
 
@@ -115,6 +143,10 @@ export interface TraceWave {
   guard: number;
   /** The technique this firing was (data/techniques.ts) */
   tech?: string;
+  /** HP a relic gave back */
+  heal: number;
+  /** Relics that paid in this firing */
+  relics: RelicId[];
   /** Boosts left by the arrows: from a fired cell to a piece that stays */
   boosts: { from: number; to: number; id: number; boost: Boost }[];
   /** × pieces that left with it */
@@ -209,6 +241,8 @@ export function newTrace(seed: number, picked: readonly ItemInstance[]): TraceSt
     history: [],
     best: 0,
     over: false,
+    relics: [],
+    offer: null,
     stats: {
       traces: 0,
       tracedPieces: 0,
@@ -251,7 +285,7 @@ export function canExtend(s: TraceState, path: readonly number[], cell: number):
 }
 
 export function validPath(s: TraceState, path: readonly number[]): boolean {
-  if (s.over || path.length === 0) return false;
+  if (s.over || s.offer || path.length === 0) return false;
   for (let i = 0; i < path.length; i++) if (!canExtend(s, path.slice(0, i), path[i]!)) return false;
   return true;
 }
@@ -290,11 +324,31 @@ function fire(
   }
   const all = (kind === 'cascade' ? TRACE.cascadeMult : 1) * (tech ? TECHNIQUE_MULT : 1);
 
+  // Relics pay for how the path was traced
+  const R = TRACE.relic;
+  const paid = new Set<RelicId>();
+  const has = (id: RelicId) => s.relics.includes(id);
+  const traced = kind === 'trace';
+  const long = traced && has('fist') && cells.length >= R.fistMin;
+  if (long) paid.add('fist');
+  const { w: bw } = TRACE.board;
+
   const hits: TraceHit[] = [];
   let boosted = false;
   cells.forEach((cell, i) => {
     const p = s.cells[cell]!;
-    const step = TRACE.growth ** i * all;
+    let step = TRACE.growth ** i * all * (long ? R.fist : 1);
+    if (traced && i > 0 && has('eye')) {
+      const prev = cells[i - 1]!;
+      if (prev % bw !== cell % bw && Math.floor(prev / bw) !== Math.floor(cell / bw)) {
+        step *= R.eye;
+        paid.add('eye');
+      }
+    }
+    if (traced && has('bell') && i === cells.length - 1) {
+      step *= 2;
+      paid.add('bell');
+    }
     let more = 1;
     let add = 0;
     let guardAdd = 0;
@@ -313,7 +367,17 @@ function fire(
     });
   });
   const damage = hits.reduce((a, h) => a + h.damage, 0);
-  const guard = hits.reduce((a, h) => a + h.guard, 0);
+  let guard = hits.reduce((a, h) => a + h.guard, 0);
+  if (!traced && has('ward')) {
+    guard += Math.round(s.unit * R.ward);
+    paid.add('ward');
+  }
+  let heal = 0;
+  if (traced && has('fang') && cells.length >= R.fangMin && damage > 0) {
+    heal = Math.min(s.heroMax - s.heroHp, Math.round(damage * R.fang));
+    s.heroHp += heal;
+    paid.add('fang');
+  }
 
   // Arrows: a boost on each piece pointed at that stays on the board
   const gone = new Set(cells);
@@ -372,6 +436,13 @@ function fire(
     s.enemyMax = enemyMaxAt(s, s.level);
     s.enemyHp = s.enemyMax;
     s.clock = TRACE.enemyInterval;
+    if ((s.level - 1) % R.every === 0 && s.relics.length < R.max) {
+      const pool = TRACE_RELICS.filter((id) => !has(id));
+      const offer: RelicId[] = [];
+      while (pool.length && offer.length < R.offer)
+        offer.push(pool.splice(s.rng.int(pool.length), 1)[0]!);
+      if (offer.length) s.offer = offer;
+    }
   }
   if (kind === 'trace') {
     s.stats.traces++;
@@ -391,6 +462,8 @@ function fire(
     damage,
     guard,
     ...(tech ? { tech: tech.id } : {}),
+    heal,
+    relics: [...paid],
     boosts,
     blocks,
     after: s.cells.map((p, cell) => ({ id: p.id, cell, fresh: born.has(p.id), slot: p.slot })),
@@ -446,6 +519,14 @@ export function traceFire(s: TraceState, path: readonly number[]): TraceWave[] |
   return waves;
 }
 
+/** Answer the offer: take one of its relics, or null to pass. False: nothing on offer / not in it */
+export function takeRelic(s: TraceState, id: RelicId | null): boolean {
+  if (!s.offer || (id && !s.offer.includes(id))) return false;
+  if (id) s.relics.push(id);
+  s.offer = null;
+  return true;
+}
+
 export interface EnemyHit {
   damage: number;
   /** The part the shield took */
@@ -455,7 +536,7 @@ export interface EnemyHit {
 /** Run the enemy's clock (the scene stops calling this while a firing plays) */
 export function traceTick(s: TraceState, dt: number): EnemyHit[] {
   const out: EnemyHit[] = [];
-  if (s.over) return out;
+  if (s.over || s.offer) return out;
   s.clock -= dt;
   while (s.clock <= 0 && !s.over) {
     s.clock += TRACE.enemyInterval;
