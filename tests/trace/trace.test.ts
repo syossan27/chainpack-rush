@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest';
+import {
+  TRACE,
+  boostOf,
+  canExtend,
+  enemyAttack,
+  newTrace,
+  reachableTechniques,
+  traceCandidates,
+  traceFire,
+  traceTick,
+  type TraceState,
+} from '../../src/core/trace';
+import type { Dir, ItemInstance } from '../../src/core/types';
+import { basePower } from '../../src/core/yaku';
+import { TECHNIQUE_MULT } from '../../src/data/techniques';
+
+const gear = (defId: string, exits: Dir[] = [], uid = defId): ItemInstance => ({
+  uid,
+  defId,
+  rarity: 'common',
+  exits,
+  rerollCount: 0,
+});
+
+const W = TRACE.board.w;
+
+/** A run whose board is laid out by slot numbers (row first); the enemy is too tough to fall */
+function run(set: ItemInstance[], rows: number[][]): TraceState {
+  const s = newTrace(1, set);
+  s.cells = rows.flat().map((slot, i) => ({ id: 1000 + i, slot, boosts: [] }));
+  s.made = 2000;
+  s.enemyMax = 1e9;
+  s.enemyHp = 1e9;
+  return s;
+}
+
+// Slots 0–3 spread so that no two neighbours (diagonals too) share one
+const QUIET = [
+  [0, 1, 0, 1, 0, 1],
+  [2, 3, 2, 3, 2, 3],
+  [0, 1, 0, 1, 0, 1],
+  [2, 3, 2, 3, 2, 3],
+  [0, 1, 0, 1, 0, 1],
+];
+const SET = [gear('sword'), gear('dagger'), gear('greatsword'), gear('torch'), gear('wood_shield')];
+
+describe('the set', () => {
+  it('keeps one weapon per kind; the other slots fall as ×', () => {
+    const s = newTrace(3, [gear('sword', [], 'a'), gear('sword', [], 'b'), gear('dagger')]);
+    expect(s.set.map((x) => x?.defId ?? null)).toEqual(['sword', 'dagger', null, null, null]);
+    expect(s.cells.some((p) => p.slot === -1)).toBe(true);
+    expect(s.cells.every((p) => p.slot < 2)).toBe(true);
+  });
+
+  it('offers the strongest piece of each kind, and no origin stones', () => {
+    const strong: ItemInstance = { ...gear('sword', [], 'strong'), rarity: 'epic' };
+    const c = traceCandidates([gear('sword', [], 'weak'), strong, gear('origin_stone')]);
+    expect(c.map((x) => x.uid)).toEqual(['strong']);
+  });
+
+  it('knows which techniques a set can make', () => {
+    expect(reachableTechniques(['sword', 'greatsword']).map((t) => t.id)).toEqual(['triple']);
+    expect(reachableTechniques(['sword', 'dagger'])).toEqual([]);
+  });
+});
+
+describe('tracing', () => {
+  it('joins neighbours of the same weapon only, diagonals too', () => {
+    const rows = QUIET.map((r) => r.slice());
+    rows[0]![1] = 0;
+    rows[1]![2] = 0;
+    const s = run(SET, rows);
+    expect(canExtend(s, [0], 1)).toBe(true);
+    expect(canExtend(s, [0, 1], W + 2)).toBe(true); // diagonal
+    expect(canExtend(s, [0], W)).toBe(false); // another weapon
+    expect(canExtend(s, [0, 1], 0)).toBe(false); // already in the path
+    expect(traceFire(s, [0, W])).toBeNull();
+  });
+
+  it('hits harder with every piece of the path', () => {
+    const rows = QUIET.map((r) => r.slice());
+    rows[0]![1] = 0;
+    const s = run(SET, rows);
+    const p = basePower(SET[0]!);
+    const [wave] = traceFire(s, [0, 1, 2])!;
+    expect(wave!.hits.map((h) => h.damage)).toEqual(
+      [0, 1, 2].map((i) => Math.round(p * TRACE.growth ** i)),
+    );
+    expect(wave!.kind).toBe('trace');
+  });
+
+  it('turns defense gear into shield, up to the cap', () => {
+    const rows = QUIET.map((r) => r.slice());
+    rows[4]![0] = 4;
+    const s = run(SET, rows);
+    const [wave] = traceFire(s, [4 * W])!;
+    expect(wave!.damage).toBe(0);
+    expect(s.shield).toBe(basePower(SET[4]!));
+    s.shield = s.heroMax;
+    const rows2 = run(SET, rows);
+    rows2.shield = rows2.heroMax * TRACE.shieldCap;
+    traceFire(rows2, [4 * W]);
+    expect(rows2.shield).toBe(rows2.heroMax * TRACE.shieldCap);
+  });
+});
+
+describe('arrows', () => {
+  it('leave a boost on the piece pointed at, paid when that piece fires', () => {
+    const set = [gear('torch', ['down']), gear('sword'), gear('dagger'), gear('greatsword')];
+    const s = run(set, QUIET);
+    // Cell 0 is the torch (slot 0); below it is slot 2 (dagger)
+    const target = s.cells[W]!;
+    const [wave] = traceFire(s, [0])!;
+    expect(wave!.boosts).toHaveLength(1);
+    expect(target.boosts).toEqual([boostOf(set[0]!)]);
+    expect(target.boosts[0]!.kind).toBe('element');
+    // The target did not move (only the column's top was refilled); fire it
+    expect(s.cells[W]).toBe(target);
+    const [pay] = traceFire(s, [W])!;
+    expect(pay!.damage).toBe(
+      Math.round(basePower(set[2]!) + basePower(set[0]!) * TRACE.boostShare),
+    );
+    expect(s.stats.boostedTraces).toBe(1);
+  });
+
+  it('give nothing to a piece fired in the same path, and never more than the cap', () => {
+    const rows = QUIET.map((r) => r.slice());
+    rows[0]![1] = 0;
+    const set = [gear('sword', ['right']), gear('dagger'), gear('greatsword'), gear('torch')];
+    const s = run(set, rows);
+    const after = s.cells[2]!; // right of the path's end
+    after.boosts = [boostOf(set[0]!), boostOf(set[0]!), boostOf(set[0]!)];
+    const [wave] = traceFire(s, [0, 1])!;
+    expect(wave!.boosts).toEqual([]);
+    expect(after.boosts).toHaveLength(TRACE.boostMax);
+  });
+
+  it('plain weapons give more power, defense gear gives shield', () => {
+    expect(boostOf(gear('sword')).kind).toBe('power');
+    expect(boostOf(gear('wood_shield')).kind).toBe('guard');
+  });
+});
+
+describe('× pieces', () => {
+  it('leave with a piece fired beside them', () => {
+    const rows = QUIET.map((r) => r.slice());
+    rows[0]![1] = -1;
+    const s = run(SET, rows);
+    const [wave] = traceFire(s, [0])!;
+    expect(wave!.blocks.map((b) => b.cell)).toEqual([1]);
+    expect(canExtend(s, [], 1) || s.cells[1]!.slot === -1).toBe(true);
+  });
+});
+
+describe('techniques', () => {
+  it('fire on the third trace of the right weapons', () => {
+    const rows = QUIET.map((r) => r.slice()); // slot 0 sword, 1 dagger, 2 greatsword
+    const s = run(SET, rows);
+    const sword = 4 * W; // bottom row: nothing below moves
+    const dagger = 4 * W + 1;
+    expect(traceFire(s, [sword])![0]!.tech).toBeUndefined();
+    expect(traceFire(s, [dagger])![0]!.tech).toBeUndefined();
+    const great = s.cells.findIndex((p) => p.slot === 2);
+    const wave = traceFire(s, [great])![0]!;
+    expect(wave.tech).toBe('triple');
+    expect(wave.damage).toBe(Math.round(basePower(SET[2]!) * TECHNIQUE_MULT));
+    expect(s.history).toEqual([]);
+  });
+});
+
+describe('falling', () => {
+  it('keeps the board full and never fires a group no new piece joined', () => {
+    // A big resting group of slot 0 in the bottom rows; fire one piece far from it
+    const rows = QUIET.map((r) => r.slice());
+    rows[4] = [0, 0, 0, 0, 0, 1];
+    rows[3] = [2, 3, 2, 3, 2, 3];
+    const s = run([gear('sword'), gear('dagger'), gear('greatsword'), gear('torch')], rows);
+    for (let seed = 0; seed < 40; seed++) {
+      const t = run(
+        s.set.filter((x): x is ItemInstance => !!x),
+        rows,
+      );
+      t.rng = newTrace(seed + 1, []).rng;
+      const waves = traceFire(t, [5])!; // top right: a new piece lands at the top of column 5
+      expect(t.cells).toHaveLength(W * TRACE.board.h);
+      expect(new Set(t.cells.map((p) => p.id)).size).toBe(t.cells.length);
+      for (const w of waves.slice(1)) {
+        expect(w.kind).toBe('cascade');
+        expect(w.hits.length).toBeGreaterThanOrEqual(TRACE.cascadeMin);
+      }
+      // The resting group of five is not next to the refilled cell, so it stays
+      expect(t.cells.slice(4 * W, 4 * W + 5).every((p) => p.slot === 0)).toBe(true);
+    }
+  });
+
+  it('fires a group a new piece completes', () => {
+    const rows = QUIET.map((r) => r.slice());
+    rows[1] = [0, 0, 0, 0, 3, 2]; // four of slot 0 under the top row
+    const set = [gear('sword'), gear('dagger'), gear('greatsword'), gear('torch')];
+    let seen = false;
+    for (let seed = 1; seed < 200 && !seen; seed++) {
+      const s = run(set, rows);
+      s.rng = newTrace(seed, []).rng;
+      const waves = traceFire(s, [1])!; // the refill lands on top of the four
+      if (waves.length > 1) {
+        seen = true;
+        expect(waves[1]!.kind).toBe('cascade');
+        expect(waves[1]!.hits.length).toBeGreaterThanOrEqual(5);
+      }
+    }
+    expect(seen).toBe(true);
+  });
+});
+
+describe('the enemy', () => {
+  it('attacks on its own clock; the shield takes the hit first', () => {
+    const s = run(SET, QUIET);
+    const atk = enemyAttack(s);
+    s.shield = atk / 2;
+    expect(traceTick(s, TRACE.enemyInterval - 0.1)).toEqual([]);
+    const hits = traceTick(s, 0.2);
+    expect(hits).toEqual([{ damage: atk, blocked: atk / 2 }]);
+    expect(s.shield).toBe(0);
+    expect(s.heroHp).toBe(s.heroMax - atk / 2);
+  });
+
+  it('ends the run when the hero falls', () => {
+    const s = run(SET, QUIET);
+    s.heroHp = 1;
+    traceTick(s, TRACE.enemyInterval);
+    expect(s.over).toBe(true);
+    expect(traceFire(s, [0])).toBeNull();
+  });
+});

@@ -1,0 +1,487 @@
+// Trial 「なぞり」 (2026-12-19, debug only): a falling board instead of the placed one. The set of up
+// to five weapons decides what falls; the player traces neighbours of the same weapon and the whole
+// path fires (longer: stronger). A fired piece's arrows leave a boost on the pieces they point at,
+// paid out when that piece fires later. New pieces that land into a big enough group fire by
+// themselves. The enemy attacks on its own clock. Pure: no Phaser; in memory only, never in the save.
+//
+// Order of one firing: damage → boosts to the arrows' targets that stay → the fired pieces and the
+// × pieces beside them leave → fall → refill → groups holding a new piece fire (and so on).
+import { getItemDef } from '../data/items';
+import { TECHNIQUES, TECHNIQUE_MULT, type TechniqueDef } from '../data/techniques';
+import { Rng } from './rng';
+import type { Dir, Element, ItemInstance } from './types';
+import { basePower } from './yaku';
+
+export const TRACE = {
+  board: { w: 6, h: 5 },
+  /** Weapons in a set; an empty slot falls as a × piece nobody can trace */
+  slots: 5,
+  /** Tracing may also step to a diagonal neighbour (groups that fire by themselves never do) */
+  diagonal: true,
+  /** The i-th piece of a firing (from 0) hits for ×growth^i */
+  growth: 1.2,
+  /** A group this big that holds a newly fallen piece fires by itself */
+  cascadeMin: 5,
+  cascadeMult: 1,
+  /** Boosts one piece can hold; more are lost */
+  boostMax: 3,
+  /** Element / guard boost: this share of the giver's power; power boost: this much more damage */
+  boostShare: 0.5,
+  /** In units of the set's mean attack power */
+  heroHp: 12,
+  enemyHp: 10,
+  enemyHpGrowth: 1.3,
+  enemyAtk: 0.7,
+  enemyAtkGrowth: 1.16,
+  /** The shield never holds more than this share of the hero's full HP */
+  shieldCap: 0.5,
+  /** Seconds between the enemy's attacks */
+  enemyInterval: 3.5,
+  /** Waves one move may run (a guard against an endless cascade) */
+  maxWaves: 30,
+} as const;
+
+const STEP: Record<Dir, readonly [number, number]> = {
+  up: [0, -1],
+  right: [1, 0],
+  down: [0, 1],
+  left: [-1, 0],
+};
+
+export type BoostKind = 'element' | 'power' | 'guard';
+export interface Boost {
+  kind: BoostKind;
+  /** The giver's element (element boosts) */
+  element?: Element;
+  /** element: damage added; guard: shield added; power: share of damage added */
+  value: number;
+}
+
+export interface TracePiece {
+  id: number;
+  /** Index into the set; −1: a × piece */
+  slot: number;
+  boosts: Boost[];
+}
+
+export interface TraceStats {
+  traces: number;
+  tracedPieces: number;
+  boostedTraces: number;
+  cascades: number;
+  techs: number;
+  traceDamage: number;
+  cascadeDamage: number;
+}
+
+export interface TraceState {
+  rng: Rng;
+  /** The set: one weapon per slot, each of a different kind; null falls as × */
+  set: (ItemInstance | null)[];
+  /** The set's mean attack power: what the hero's and the enemy's numbers are counted in */
+  unit: number;
+  /** Row first, always full */
+  cells: TracePiece[];
+  made: number;
+  level: number;
+  enemyHp: number;
+  enemyMax: number;
+  heroHp: number;
+  heroMax: number;
+  shield: number;
+  /** Seconds to the enemy's next attack */
+  clock: number;
+  /** Weapons of the last traces, oldest first (what techniques are read from) */
+  history: string[];
+  best: number;
+  over: boolean;
+  stats: TraceStats;
+}
+
+export interface TraceHit {
+  cell: number;
+  id: number;
+  damage: number;
+  guard: number;
+}
+
+export interface TraceWave {
+  kind: 'trace' | 'cascade';
+  defId: string;
+  hits: TraceHit[];
+  damage: number;
+  guard: number;
+  /** The technique this firing was (data/techniques.ts) */
+  tech?: string;
+  /** Boosts left by the arrows: from a fired cell to a piece that stays */
+  boosts: { from: number; to: number; id: number; boost: Boost }[];
+  /** × pieces that left with it */
+  blocks: { cell: number; id: number }[];
+  /** Where every piece is after the fall and the refill (new ones included) */
+  after: { id: number; cell: number; fresh: boolean; slot: number }[];
+  /** Enemies it beat (0 or 1) and the enemy's HP after it */
+  kills: number;
+  enemyHp: number;
+  enemyMax: number;
+  level: number;
+}
+
+/** A piece's weapon (null: ×) */
+export function pieceItem(s: TraceState, p: TracePiece): ItemInstance | null {
+  return p.slot < 0 ? null : (s.set[p.slot] ?? null);
+}
+
+/** Gear that may go in a set: attack or defense gear */
+export function traceUsable(it: ItemInstance): boolean {
+  const k = getItemDef(it.defId).kind;
+  return k === 'attack' || k === 'defense';
+}
+
+/** The strongest piece of each kind of weapon, strongest first: what a set is picked from */
+export function traceCandidates(items: readonly ItemInstance[]): ItemInstance[] {
+  const best = new Map<string, ItemInstance>();
+  for (const it of items) {
+    if (!traceUsable(it)) continue;
+    const cur = best.get(it.defId);
+    if (!cur || basePower(it) > basePower(cur)) best.set(it.defId, it);
+  }
+  return [...best.values()].sort((a, b) => basePower(b) - basePower(a));
+}
+
+/** Techniques a set can make: every step has one of its weapons */
+export function reachableTechniques(defIds: readonly string[]): TechniqueDef[] {
+  return TECHNIQUES.filter((t) => t.seq.every((step) => step.some((d) => defIds.includes(d))));
+}
+
+function matchTechnique(seq: readonly string[]): TechniqueDef | undefined {
+  if (seq.length < 3) return undefined;
+  const last = seq.slice(-3);
+  return TECHNIQUES.find((t) => t.seq.every((step, i) => step.includes(last[i]!)));
+}
+
+function enemyMaxAt(s: TraceState, level: number): number {
+  return Math.round(s.unit * TRACE.enemyHp * TRACE.enemyHpGrowth ** (level - 1));
+}
+
+export function enemyAttack(s: TraceState): number {
+  return Math.round(s.unit * TRACE.enemyAtk * TRACE.enemyAtkGrowth ** (s.level - 1));
+}
+
+/** A new piece of a random slot (an empty slot: ×) */
+function roll(s: TraceState): TracePiece {
+  const slot = s.rng.int(TRACE.slots);
+  return { id: s.made++, slot: s.set[slot] ? slot : -1, boosts: [] };
+}
+
+/**
+ * A new run. The set keeps one weapon per kind (a second of the same kind is dropped, so its slot
+ * falls as ×) and is cut to TRACE.slots
+ */
+export function newTrace(seed: number, picked: readonly ItemInstance[]): TraceState {
+  const seen = new Set<string>();
+  const set: (ItemInstance | null)[] = [];
+  for (const it of picked) {
+    if (set.length >= TRACE.slots) break;
+    if (!traceUsable(it) || seen.has(it.defId)) continue;
+    seen.add(it.defId);
+    set.push(it);
+  }
+  while (set.length < TRACE.slots) set.push(null);
+  const real = set.filter((x): x is ItemInstance => !!x);
+  const attack = real.filter((x) => getItemDef(x.defId).kind === 'attack');
+  const pool = attack.length ? attack : real;
+  const unit = Math.max(1, pool.reduce((a, x) => a + basePower(x), 0) / Math.max(1, pool.length));
+  const s: TraceState = {
+    rng: new Rng(seed),
+    set,
+    unit,
+    cells: [],
+    made: 0,
+    level: 1,
+    enemyHp: 0,
+    enemyMax: 0,
+    heroHp: Math.round(unit * TRACE.heroHp),
+    heroMax: Math.round(unit * TRACE.heroHp),
+    shield: 0,
+    clock: TRACE.enemyInterval,
+    history: [],
+    best: 0,
+    over: false,
+    stats: {
+      traces: 0,
+      tracedPieces: 0,
+      boostedTraces: 0,
+      cascades: 0,
+      techs: 0,
+      traceDamage: 0,
+      cascadeDamage: 0,
+    },
+  };
+  s.enemyMax = enemyMaxAt(s, 1);
+  s.enemyHp = s.enemyMax;
+  for (let i = 0; i < TRACE.board.w * TRACE.board.h; i++) s.cells.push(roll(s));
+  return s;
+}
+
+function neighbor(cell: number, dir: Dir): number {
+  const { w, h } = TRACE.board;
+  const x = (cell % w) + STEP[dir][0];
+  const y = Math.floor(cell / w) + STEP[dir][1];
+  return x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x;
+}
+
+const DIRS: readonly Dir[] = ['up', 'right', 'down', 'left'];
+
+export function adjacent(a: number, b: number): boolean {
+  const { w } = TRACE.board;
+  const dx = Math.abs((a % w) - (b % w));
+  const dy = Math.abs(Math.floor(a / w) - Math.floor(b / w));
+  return a !== b && dx <= 1 && dy <= 1 && (TRACE.diagonal || dx + dy === 1);
+}
+
+/** Whether the next cell may join the path: beside its end, the same weapon, not yet in it */
+export function canExtend(s: TraceState, path: readonly number[], cell: number): boolean {
+  const p = s.cells[cell];
+  if (!p || p.slot < 0 || path.includes(cell)) return false;
+  if (path.length === 0) return true;
+  const last = path[path.length - 1]!;
+  return adjacent(last, cell) && s.cells[last]!.slot === p.slot;
+}
+
+export function validPath(s: TraceState, path: readonly number[]): boolean {
+  if (s.over || path.length === 0) return false;
+  for (let i = 0; i < path.length; i++) if (!canExtend(s, path.slice(0, i), path[i]!)) return false;
+  return true;
+}
+
+/** The boost a fired weapon leaves on the pieces its arrows point at */
+export function boostOf(it: ItemInstance): Boost {
+  const d = getItemDef(it.defId);
+  const power = basePower(it);
+  if (d.kind === 'defense') return { kind: 'guard', value: power * TRACE.boostShare };
+  if (!d.element || d.element === 'physical' || d.element === 'blunt')
+    return { kind: 'power', value: TRACE.boostShare };
+  return { kind: 'element', element: d.element, value: power * TRACE.boostShare };
+}
+
+/** Fire the cells in order as one wave, then fall and refill. Mutates the state */
+function fire(
+  s: TraceState,
+  kind: 'trace' | 'cascade',
+  cells: readonly number[],
+  fresh: Set<number>,
+): TraceWave {
+  const item = pieceItem(s, s.cells[cells[0]!]!)!;
+  const defId = item.defId;
+  const guardGear = getItemDef(defId).kind === 'defense';
+  const power = basePower(item);
+
+  // Techniques: the weapons of the last three traces. A cascade can finish one but never breaks one
+  let tech: TechniqueDef | undefined;
+  if (kind === 'trace') {
+    s.history.push(defId);
+    tech = matchTechnique(s.history);
+    s.history = tech ? [] : s.history.slice(-2);
+  } else {
+    tech = matchTechnique([...s.history, defId]);
+    if (tech) s.history = [];
+  }
+  const all = (kind === 'cascade' ? TRACE.cascadeMult : 1) * (tech ? TECHNIQUE_MULT : 1);
+
+  const hits: TraceHit[] = [];
+  let boosted = false;
+  cells.forEach((cell, i) => {
+    const p = s.cells[cell]!;
+    const step = TRACE.growth ** i * all;
+    let more = 1;
+    let add = 0;
+    let guardAdd = 0;
+    for (const b of p.boosts) {
+      boosted = true;
+      if (b.kind === 'power') more += b.value;
+      else if (b.kind === 'element') add += b.value;
+      else guardAdd += b.value;
+    }
+    const own = power * more * step;
+    hits.push({
+      cell,
+      id: p.id,
+      damage: Math.round((guardGear ? 0 : own) + add * step),
+      guard: Math.round((guardGear ? own : 0) + guardAdd * step),
+    });
+  });
+  const damage = hits.reduce((a, h) => a + h.damage, 0);
+  const guard = hits.reduce((a, h) => a + h.guard, 0);
+
+  // Arrows: a boost on each piece pointed at that stays on the board
+  const gone = new Set(cells);
+  const boosts: TraceWave['boosts'] = [];
+  for (const cell of cells) {
+    for (const dir of item.exits) {
+      const to = neighbor(cell, dir);
+      if (to < 0 || gone.has(to)) continue;
+      const target = s.cells[to]!;
+      if (target.slot < 0 || target.boosts.length >= TRACE.boostMax) continue;
+      const boost = boostOf(item);
+      target.boosts.push(boost);
+      boosts.push({ from: cell, to, id: target.id, boost });
+    }
+  }
+
+  // × pieces beside a fired piece leave with it
+  const blocks: TraceWave['blocks'] = [];
+  for (const cell of cells)
+    for (const dir of DIRS) {
+      const n = neighbor(cell, dir);
+      if (n >= 0 && !gone.has(n) && s.cells[n]!.slot < 0) {
+        gone.add(n);
+        blocks.push({ cell: n, id: s.cells[n]!.id });
+      }
+    }
+
+  // Fall and refill, column by column
+  const { w, h } = TRACE.board;
+  const next: TracePiece[] = new Array(w * h);
+  const born = new Set<number>();
+  for (let x = 0; x < w; x++) {
+    const kept: TracePiece[] = [];
+    for (let y = h - 1; y >= 0; y--) if (!gone.has(y * w + x)) kept.push(s.cells[y * w + x]!);
+    for (let i = 0; i < h; i++) {
+      let p = kept[i];
+      if (!p) {
+        p = roll(s);
+        born.add(p.id);
+        fresh.add(p.id);
+      }
+      next[(h - 1 - i) * w + x] = p;
+    }
+  }
+  s.cells = next;
+
+  // The numbers
+  s.shield = Math.min(s.heroMax * TRACE.shieldCap, s.shield + guard);
+  s.best = Math.max(s.best, damage);
+  let kills = 0;
+  s.enemyHp -= damage;
+  if (s.enemyHp <= 0) {
+    kills = 1;
+    s.level++;
+    s.enemyMax = enemyMaxAt(s, s.level);
+    s.enemyHp = s.enemyMax;
+    s.clock = TRACE.enemyInterval;
+  }
+  if (kind === 'trace') {
+    s.stats.traces++;
+    s.stats.tracedPieces += cells.length;
+    if (boosted) s.stats.boostedTraces++;
+    s.stats.traceDamage += damage;
+  } else {
+    s.stats.cascades++;
+    s.stats.cascadeDamage += damage;
+  }
+  if (tech) s.stats.techs++;
+
+  return {
+    kind,
+    defId,
+    hits,
+    damage,
+    guard,
+    ...(tech ? { tech: tech.id } : {}),
+    boosts,
+    blocks,
+    after: s.cells.map((p, cell) => ({ id: p.id, cell, fresh: born.has(p.id), slot: p.slot })),
+    kills,
+    enemyHp: s.enemyHp,
+    enemyMax: s.enemyMax,
+    level: s.level,
+  };
+}
+
+/** The connected group of the same weapon around a cell, in reading order */
+export function groupAt(s: TraceState, cell: number): number[] {
+  const slot = s.cells[cell]!.slot;
+  if (slot < 0) return [];
+  const seen = new Set([cell]);
+  const todo = [cell];
+  while (todo.length) {
+    const c = todo.pop()!;
+    for (const d of DIRS) {
+      const n = neighbor(c, d);
+      if (n >= 0 && !seen.has(n) && s.cells[n]!.slot === slot) {
+        seen.add(n);
+        todo.push(n);
+      }
+    }
+  }
+  return [...seen].sort((a, b) => a - b);
+}
+
+/** The biggest group that holds a newly fallen piece and is big enough to fire by itself */
+function cascadeGroup(s: TraceState, fresh: ReadonlySet<number>): number[] | null {
+  let best: number[] | null = null;
+  const done = new Set<number>();
+  s.cells.forEach((p, cell) => {
+    if (!fresh.has(p.id) || done.has(cell)) return;
+    const g = groupAt(s, cell);
+    for (const c of g) done.add(c);
+    if (g.length >= TRACE.cascadeMin && (!best || g.length > best.length)) best = g;
+  });
+  return best;
+}
+
+/** Trace a path: it fires, then every group a new piece completes fires. Null: not a valid path */
+export function traceFire(s: TraceState, path: readonly number[]): TraceWave[] | null {
+  if (!validPath(s, path)) return null;
+  const fresh = new Set<number>();
+  const waves = [fire(s, 'trace', path, fresh)];
+  while (waves.length < TRACE.maxWaves) {
+    const g = cascadeGroup(s, fresh);
+    if (!g) break;
+    waves.push(fire(s, 'cascade', g, fresh));
+  }
+  return waves;
+}
+
+export interface EnemyHit {
+  damage: number;
+  /** The part the shield took */
+  blocked: number;
+}
+
+/** Run the enemy's clock (the scene stops calling this while a firing plays) */
+export function traceTick(s: TraceState, dt: number): EnemyHit[] {
+  const out: EnemyHit[] = [];
+  if (s.over) return out;
+  s.clock -= dt;
+  while (s.clock <= 0 && !s.over) {
+    s.clock += TRACE.enemyInterval;
+    const damage = enemyAttack(s);
+    const blocked = Math.min(s.shield, damage);
+    s.shield -= blocked;
+    s.heroHp = Math.max(0, s.heroHp - (damage - blocked));
+    out.push({ damage, blocked });
+    if (s.heroHp <= 0) s.over = true;
+  }
+  return out;
+}
+
+/** The longest path from each cell's group (a bot's and the hint's move). Small boards only */
+export function longestPath(s: TraceState): number[] {
+  let best: number[] = [];
+  let budget = 20000;
+  const walk = (path: number[]) => {
+    if (path.length > best.length) best = path.slice();
+    if (budget-- <= 0) return;
+    const last = path[path.length - 1]!;
+    for (let n = 0; n < s.cells.length; n++) {
+      if (adjacent(last, n) && canExtend(s, path, n)) {
+        path.push(n);
+        walk(path);
+        path.pop();
+      }
+    }
+  };
+  for (let c = 0; c < s.cells.length; c++) if (s.cells[c]!.slot >= 0) walk([c]);
+  return best;
+}

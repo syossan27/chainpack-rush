@@ -1,0 +1,681 @@
+// Trial 「なぞり」 (debug only): a falling board. Drag across neighbours of the same weapon and let go:
+// the path fires. The enemy attacks on its own clock, stopped only while a firing plays.
+// The save is read (to offer the player's gear for the set) and never changed (see src/core/trace.ts)
+import Phaser from 'phaser';
+import { sfx, sfxChainStep } from '../audio/sfx';
+import { boardUids } from '../core/stack';
+import {
+  TRACE,
+  canExtend,
+  enemyAttack,
+  newTrace,
+  reachableTechniques,
+  traceCandidates,
+  traceFire,
+  traceTick,
+  type Boost,
+  type TraceState,
+  type TraceWave,
+} from '../core/trace';
+import type { ItemInstance } from '../core/types';
+import { getTechnique } from '../data/techniques';
+import { t } from '../i18n';
+import { hapticLight, hapticMedium } from '../platform/haptics';
+import { gameSpeed, getSave } from '../platform/store';
+import { ItemIcon } from '../ui/itemIcon';
+import { Bar, Button, fitText, panel, ribbon } from '../ui/kit/widgets';
+import { COLORS, H, W, textStyle } from '../ui/theme';
+import { DEFENSE_COLOR, ELEMENT_COLOR } from './YakuScene';
+
+const CELL = 108;
+const LEFT = (W - TRACE.board.w * CELL) / 2;
+const TOP = 286;
+const POWER_COLOR = 0xffffff;
+
+/** The run in play and the set picked for it: kept while the app is open */
+let run: TraceState | null = null;
+let picked: string[] | null = null;
+let bestLevel = 1;
+
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+const cx = (cell: number) => LEFT + (cell % TRACE.board.w) * CELL + CELL / 2;
+const cy = (cell: number) => TOP + Math.floor(cell / TRACE.board.w) * CELL + CELL / 2;
+
+function boostColor(b: Boost): number {
+  if (b.kind === 'power') return POWER_COLOR;
+  if (b.kind === 'guard') return DEFENSE_COLOR;
+  return (b.element && ELEMENT_COLOR[b.element]) ?? POWER_COLOR;
+}
+
+/** The gear a set is picked from: one piece per kind, what is on the board first */
+function candidates(): ItemInstance[] {
+  const save = getSave();
+  const on = new Set(boardUids(save.loadout));
+  const onBoard = traceCandidates(save.inventory.filter((i) => on.has(i.uid)));
+  const kinds = new Set(onBoard.map((i) => i.defId));
+  return onBoard.concat(traceCandidates(save.inventory).filter((i) => !kinds.has(i.defId)));
+}
+
+interface Sprite {
+  root: Phaser.GameObjects.Container;
+  marks: Phaser.GameObjects.Graphics;
+  boosts: Boost[];
+}
+
+export class TraceScene extends Phaser.Scene {
+  private s!: TraceState;
+  private busy = false;
+  private picking = false;
+  private ended = false;
+  private path: number[] = [];
+  private dragging = false;
+  private layer!: Phaser.GameObjects.Container;
+  private line!: Phaser.GameObjects.Graphics;
+  private fx!: Phaser.GameObjects.Container;
+  private sprites = new Map<number, Sprite>();
+  private enemyText!: Phaser.GameObjects.Text;
+  private enemyHpText!: Phaser.GameObjects.Text;
+  private enemyBar!: Bar;
+  private heroText!: Phaser.GameObjects.Text;
+  private shieldText!: Phaser.GameObjects.Text;
+  private heroBar!: Bar;
+  private note!: Phaser.GameObjects.Text;
+  private historyRow!: Phaser.GameObjects.Container;
+  private setRow!: Phaser.GameObjects.Container;
+
+  constructor() {
+    super('Trace');
+  }
+
+  create(): void {
+    this.cameras.main.setBackgroundColor(COLORS.bg);
+    this.busy = false;
+    this.picking = false;
+    this.ended = false;
+    this.path = [];
+    this.dragging = false;
+    this.sprites = new Map();
+    this.add.existing(ribbon(this, W / 2, 56, t('試作: なぞり')));
+
+    panel(this, W / 2, 150, W - 40, 104, 'inset');
+    this.enemyText = this.add.text(48, 122, '', textStyle(24)).setOrigin(0, 0.5);
+    this.enemyHpText = this.add
+      .text(W - 48, 122, '', textStyle(22, COLORS.textDim))
+      .setOrigin(1, 0.5);
+    this.enemyBar = new Bar(this, 48, 166, W - 96, 26, 'red');
+    this.historyRow = this.add.container(0, 238);
+
+    panel(
+      this,
+      W / 2,
+      TOP + (TRACE.board.h * CELL) / 2,
+      TRACE.board.w * CELL + 20,
+      TRACE.board.h * CELL + 20,
+      'inset',
+    );
+    this.layer = this.add.container(0, 0);
+    this.line = this.add.graphics().setDepth(40);
+    this.fx = this.add.container(0, 0).setDepth(50);
+    this.note = this.add
+      .text(W / 2, TOP + TRACE.board.h * CELL + 36, '', textStyle(22, COLORS.textDim))
+      .setOrigin(0.5);
+
+    panel(this, W / 2, 940, W - 40, 96, 'inset');
+    this.heroText = this.add.text(48, 916, '', textStyle(24)).setOrigin(0, 0.5);
+    this.shieldText = this.add.text(W - 48, 916, '', textStyle(24, '#9fd0ff')).setOrigin(1, 0.5);
+    this.heroBar = new Bar(this, 48, 956, W - 96, 26, 'green');
+    this.setRow = this.add.container(0, 1070);
+
+    new Button(this, 130, 1204, t('戻る'), () => this.scene.start('Base'), {
+      width: 200,
+      height: 64,
+      skin: 'gray',
+      icon: 'back',
+    });
+    new Button(this, W / 2, 1204, t('必殺技'), () => this.showTechs(), {
+      width: 220,
+      height: 64,
+      skin: 'blue',
+    });
+    new Button(this, W - 130, 1204, t('セットを選ぶ'), () => this.showPicker(), {
+      width: 220,
+      height: 64,
+      fontSize: 24,
+      skin: 'gray',
+    });
+
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onDown(p));
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onMove(p));
+    this.input.on('pointerup', () => this.onUp());
+    this.input.on('pointerupoutside', () => this.onUp());
+
+    if (!run || run.over) {
+      this.showPicker();
+      // Something to look at behind the picker
+      run = newTrace(1, this.pickedItems());
+    }
+    this.s = run;
+    this.rebuild();
+  }
+
+  override update(_time: number, delta: number): void {
+    if (this.busy || this.picking || this.ended) return;
+    const hits = traceTick(this.s, delta / 1000);
+    if (!hits.length) return;
+    for (const h of hits) {
+      sfx(h.damage > h.blocked ? 'heroHurt' : 'defense');
+      this.float(
+        W / 2,
+        900,
+        h.damage > h.blocked ? `-${h.damage - h.blocked}` : t('ガード'),
+        '#ff7060',
+        34,
+      );
+    }
+    this.cameras.main.shake(120, 0.006);
+    hapticMedium();
+    this.refreshBars();
+    if (this.s.over) this.finish();
+  }
+
+  // ----- the set -----
+
+  private pickedItems(): ItemInstance[] {
+    const all = candidates();
+    if (!picked) picked = all.slice(0, TRACE.slots).map((i) => i.uid);
+    return picked.map((u) => all.find((i) => i.uid === u)).filter((i): i is ItemInstance => !!i);
+  }
+
+  private start(): void {
+    run = newTrace((Date.now() % 100000) + 1, this.pickedItems());
+    this.s = run;
+    this.ended = false;
+    this.busy = false;
+    this.path = [];
+    this.rebuild();
+  }
+
+  private showPicker(): void {
+    if (this.picking) return;
+    this.picking = true;
+    this.cancelPath();
+    const all = candidates().slice(0, 30);
+    this.pickedItems();
+    const root = this.add.container(0, 0).setDepth(2000);
+    root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.75).setInteractive());
+    root.add(panel(this, W / 2, H / 2, W - 40, 1040, 'panel'));
+    root.add(ribbon(this, W / 2, H / 2 - 480, t('セットを選ぶ')));
+    root.add(
+      fitText(
+        this.add
+          .text(
+            W / 2,
+            H / 2 - 420,
+            t('落ちてくる武器を5つまで選ぶ。空きは×になって落ちてくる'),
+            textStyle(22),
+          )
+          .setOrigin(0.5),
+        W - 100,
+      ),
+    );
+    const count = this.add.text(W / 2, H / 2 + 300, '', textStyle(26, COLORS.gold)).setOrigin(0.5);
+    const techs = this.add
+      .text(W / 2, H / 2 + 346, '', { ...textStyle(20, COLORS.textDim), align: 'center' })
+      .setOrigin(0.5, 0);
+    root.add([count, techs]);
+    const marks = this.add.graphics();
+    const size = 100;
+    const perRow = 6;
+    const left = (W - perRow * size) / 2 + size / 2;
+    const draw = () => {
+      marks.clear();
+      all.forEach((it, i) => {
+        if (!picked!.includes(it.uid)) return;
+        const x = left + (i % perRow) * size;
+        const y = H / 2 - 340 + Math.floor(i / perRow) * size;
+        marks.lineStyle(6, 0xffd84a, 1);
+        marks.strokeRoundedRect(x - size / 2 + 3, y - size / 2 + 3, size - 6, size - 6, 8);
+      });
+      count.setText(t('{n} / {max}', { n: picked!.length, max: TRACE.slots }));
+      const can = reachableTechniques(this.pickedItems().map((i) => i.defId));
+      techs.setText(
+        can.length
+          ? t('出せる必殺技: {list}', { list: can.map((c) => t(c.name)).join(' / ') })
+          : t('このセットで出せる必殺技はない'),
+      );
+      fitText(techs, W - 100);
+    };
+    all.forEach((it, i) => {
+      const x = left + (i % perRow) * size;
+      const y = H / 2 - 340 + Math.floor(i / perRow) * size;
+      const ic = new ItemIcon(this, x, y, it, size - 8);
+      ic.setSize(size, size).setInteractive();
+      ic.on('pointerup', () => {
+        if (picked!.includes(it.uid)) picked = picked!.filter((u) => u !== it.uid);
+        else if (picked!.length < TRACE.slots) picked = picked!.concat(it.uid);
+        else return;
+        hapticLight();
+        draw();
+      });
+      root.add(ic);
+    });
+    root.add(marks);
+    draw();
+    root.add(
+      new Button(
+        this,
+        W / 2,
+        H / 2 + 450,
+        t('はじめる'),
+        () => {
+          if (!picked!.length) return;
+          root.destroy();
+          this.picking = false;
+          this.start();
+        },
+        { width: 300, height: 84, skin: 'gold' },
+      ),
+    );
+  }
+
+  private showTechs(): void {
+    if (this.picking) return;
+    this.picking = true;
+    this.cancelPath();
+    const can = reachableTechniques(this.pickedItems().map((i) => i.defId));
+    const root = this.add.container(0, 0).setDepth(2000);
+    root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.75).setInteractive());
+    root.add(panel(this, W / 2, H / 2, W - 60, 700, 'panel'));
+    root.add(ribbon(this, W / 2, H / 2 - 300, t('必殺技')));
+    root.add(
+      fitText(
+        this.add
+          .text(W / 2, H / 2 - 236, t('この順番で3回なぞると、3回目が必殺技になる'), textStyle(22))
+          .setOrigin(0.5),
+        W - 120,
+      ),
+    );
+    if (!can.length)
+      root.add(
+        this.add
+          .text(
+            W / 2,
+            H / 2 - 100,
+            t('このセットで出せる必殺技はない'),
+            textStyle(24, COLORS.textDim),
+          )
+          .setOrigin(0.5),
+      );
+    can.slice(0, 5).forEach((c, i) => {
+      const y = H / 2 - 170 + i * 84;
+      root.add(this.add.text(70, y, t(c.name), textStyle(26, COLORS.gold)));
+      root.add(
+        fitText(this.add.text(70, y + 36, t(c.hint), textStyle(20, COLORS.textDim)), W - 140),
+      );
+    });
+    root.add(
+      new Button(
+        this,
+        W / 2,
+        H / 2 + 290,
+        t('閉じる'),
+        () => {
+          root.destroy();
+          this.picking = false;
+        },
+        { width: 240, height: 72, skin: 'gray' },
+      ),
+    );
+  }
+
+  // ----- drawing -----
+
+  private makeSprite(id: number, slot: number, x: number, y: number): Sprite {
+    const root = this.add.container(x, y);
+    const it = slot < 0 ? null : this.s.set[slot];
+    if (it) root.add(new ItemIcon(this, 0, 0, it, CELL - 6));
+    else {
+      const g = this.add.graphics();
+      const r = CELL / 2 - 6;
+      g.fillStyle(0x2a2632, 1).fillRoundedRect(-r, -r, r * 2, r * 2, 10);
+      g.lineStyle(8, 0x6a6474, 1);
+      g.lineBetween(-r / 2, -r / 2, r / 2, r / 2).lineBetween(-r / 2, r / 2, r / 2, -r / 2);
+      root.add(g);
+    }
+    const marks = this.add.graphics();
+    root.add(marks);
+    this.layer.add(root);
+    const sp: Sprite = { root, marks, boosts: [] };
+    this.sprites.set(id, sp);
+    return sp;
+  }
+
+  /** A ring in the first boost's color and one dot for each boost */
+  private drawMarks(sp: Sprite): void {
+    const g = sp.marks;
+    g.clear();
+    if (!sp.boosts.length) return;
+    const r = CELL / 2 - 5;
+    g.lineStyle(6, boostColor(sp.boosts[0]!), 1).strokeRoundedRect(-r, -r, r * 2, r * 2, 10);
+    sp.boosts.forEach((b, i) => {
+      const x = -r + 16 + i * 24;
+      g.fillStyle(0x0c0a12, 1).fillCircle(x, r - 14, 12);
+      g.fillStyle(boostColor(b), 1).fillCircle(x, r - 14, 9);
+    });
+  }
+
+  private rebuild(): void {
+    for (const sp of this.sprites.values()) sp.root.destroy();
+    this.sprites.clear();
+    this.s.cells.forEach((p, cell) => {
+      const sp = this.makeSprite(p.id, p.slot, cx(cell), cy(cell));
+      sp.boosts = p.boosts.slice();
+      this.drawMarks(sp);
+    });
+    this.setRow.removeAll(true);
+    this.setRow.add(
+      this.add.text(48, -62, t('セット'), textStyle(20, COLORS.textDim)).setOrigin(0, 0.5),
+    );
+    this.s.set.forEach((it, i) => {
+      const x = W / 2 + (i - (TRACE.slots - 1) / 2) * 104;
+      if (it) this.setRow.add(new ItemIcon(this, x, 0, it, 92));
+      else {
+        const g = this.add.graphics();
+        g.fillStyle(0x2a2632, 1).fillRoundedRect(x - 42, -42, 84, 84, 10);
+        g.lineStyle(7, 0x6a6474, 1);
+        g.lineBetween(x - 20, -20, x + 20, 20).lineBetween(x - 20, 20, x + 20, -20);
+        this.setRow.add(g);
+      }
+    });
+    this.refreshBars();
+    this.refreshHistory();
+    this.note.setText(t('同じ武器をなぞって、指を離すと発火'));
+  }
+
+  private refreshBars(level = this.s.level, hp = this.s.enemyHp, max = this.s.enemyMax): void {
+    this.enemyText.setText(t('敵 {n}体目', { n: level }));
+    this.enemyHpText.setText(`${Math.max(0, Math.ceil(hp))} / ${max}`);
+    this.enemyBar.setRatio(hp / max);
+    this.heroText.setText(`HP ${Math.ceil(this.s.heroHp)} / ${this.s.heroMax}`);
+    this.heroBar.setRatio(this.s.heroHp / this.s.heroMax);
+    this.shieldText.setText(this.s.shield > 0 ? t('盾 {n}', { n: Math.ceil(this.s.shield) }) : '');
+  }
+
+  /** The weapons of the last traces: what the next technique is read from */
+  private refreshHistory(list: readonly string[] = this.s.history): void {
+    this.historyRow.removeAll(true);
+    this.historyRow.add(
+      this.add.text(48, 0, t('なぞった順'), textStyle(20, COLORS.textDim)).setOrigin(0, 0.5),
+    );
+    list.forEach((defId, i) => {
+      const it = this.s.set.find((x) => x?.defId === defId);
+      if (it) this.historyRow.add(new ItemIcon(this, 210 + i * 60, 0, it, 52));
+    });
+  }
+
+  private float(x: number, y: number, text: string, color: string, size = 28): void {
+    const tx = this.add.text(x, y, text, textStyle(size, color)).setOrigin(0.5);
+    this.fx.add(tx);
+    this.tweens.add({
+      targets: tx,
+      y: y - 46,
+      alpha: 0,
+      duration: 620,
+      ease: 'Cubic.easeOut',
+      onComplete: () => tx.destroy(),
+    });
+  }
+
+  private banner(text: string, color: string, size: number): void {
+    const tx = this.add
+      .text(W / 2, TOP - 30, text, textStyle(size, color))
+      .setOrigin(0.5)
+      .setScale(0.6);
+    fitText(tx, W - 60);
+    this.fx.add(tx);
+    this.tweens.add({ targets: tx, scale: 1, duration: 140, ease: 'Back.easeOut' });
+    this.tweens.add({
+      targets: tx,
+      alpha: 0,
+      delay: 700,
+      duration: 260,
+      onComplete: () => tx.destroy(),
+    });
+  }
+
+  // ----- tracing -----
+
+  private cellAt(p: Phaser.Input.Pointer, near: boolean): number {
+    const x = Math.floor((p.worldX - LEFT) / CELL);
+    const y = Math.floor((p.worldY - TOP) / CELL);
+    if (x < 0 || y < 0 || x >= TRACE.board.w || y >= TRACE.board.h) return -1;
+    const cell = y * TRACE.board.w + x;
+    // While dragging, a cell counts only near its middle, so a diagonal move does not clip a corner
+    if (near && Math.hypot(p.worldX - cx(cell), p.worldY - cy(cell)) > CELL * 0.4) return -1;
+    return cell;
+  }
+
+  private onDown(p: Phaser.Input.Pointer): void {
+    if (this.busy || this.picking || this.ended) return;
+    const cell = this.cellAt(p, false);
+    if (cell < 0 || !canExtend(this.s, [], cell)) return;
+    this.dragging = true;
+    this.path = [cell];
+    sfxChainStep(0);
+    this.drawPath();
+  }
+
+  private onMove(p: Phaser.Input.Pointer): void {
+    if (!this.dragging || this.busy) return;
+    const cell = this.cellAt(p, true);
+    if (cell < 0) return;
+    const n = this.path.length;
+    if (n >= 2 && this.path[n - 2] === cell) {
+      this.path.pop();
+      this.drawPath();
+    } else if (canExtend(this.s, this.path, cell)) {
+      this.path.push(cell);
+      sfxChainStep(this.path.length - 1);
+      hapticLight();
+      this.drawPath();
+    }
+  }
+
+  private onUp(): void {
+    if (!this.dragging) return;
+    this.dragging = false;
+    const path = this.path;
+    this.cancelPath();
+    if (this.busy || this.picking || this.ended || !path.length) return;
+    const level = this.s.level;
+    const waves = traceFire(this.s, path);
+    if (waves) void this.play(waves, level);
+  }
+
+  private cancelPath(): void {
+    this.dragging = false;
+    this.path = [];
+    this.drawPath();
+  }
+
+  private drawPath(): void {
+    this.line.clear();
+    for (const [, sp] of this.sprites) sp.root.setScale(1);
+    if (!this.path.length) return;
+    this.line.lineStyle(14, 0xffe46a, 0.85);
+    this.line.beginPath();
+    this.path.forEach((c, i) =>
+      i ? this.line.lineTo(cx(c), cy(c)) : this.line.moveTo(cx(c), cy(c)),
+    );
+    this.line.strokePath();
+    for (const c of this.path) {
+      this.line.fillStyle(0xffe46a, 0.95).fillCircle(cx(c), cy(c), 12);
+      this.sprites.get(this.s.cells[c]!.id)?.root.setScale(1.08);
+    }
+    this.note.setText(t('{n}つ', { n: this.path.length }));
+  }
+
+  // ----- playing a firing -----
+
+  private wait(ms: number): Promise<void> {
+    return new Promise((res) => this.time.delayedCall(ms / gameSpeed(), res));
+  }
+
+  private pop(id: number): void {
+    const sp = this.sprites.get(id);
+    if (!sp) return;
+    this.sprites.delete(id);
+    this.tweens.add({
+      targets: sp.root,
+      scale: 1.35,
+      alpha: 0,
+      duration: 150 / gameSpeed(),
+      onComplete: () => sp.root.destroy(),
+    });
+  }
+
+  private async play(waves: TraceWave[], levelBefore: number): Promise<void> {
+    this.busy = true;
+    let level = levelBefore;
+    for (const [n, w] of waves.entries()) {
+      if (!this.sys.isActive()) return;
+      const tech = w.tech ? getTechnique(w.tech) : undefined;
+      if (tech) {
+        this.banner(t(tech.name), hex(ELEMENT_COLOR[tech.element] ?? POWER_COLOR), 46);
+        sfx('openLegend');
+      } else if (w.kind === 'cascade') {
+        this.banner(t('れんさ ×{n}', { n }), '#8ef0ff', 36);
+      }
+      this.refreshHistory(n === waves.length - 1 ? this.s.history : []);
+      // The pieces fire one by one
+      for (const [i, h] of w.hits.entries()) {
+        sfxChainStep(i);
+        this.pop(h.id);
+        if (h.damage) this.float(cx(h.cell), cy(h.cell), `${h.damage}`, '#ffe9a0');
+        if (h.guard) this.float(cx(h.cell), cy(h.cell) + 24, `+${h.guard}`, '#9fd0ff');
+        await this.wait(70);
+      }
+      if (w.damage) {
+        this.float(W / 2, 200, `${w.damage}`, tech ? '#ff9a4a' : '#ffffff', tech ? 52 : 40);
+        sfx(tech ? 'explode' : 'hit');
+        hapticMedium();
+      }
+      // The arrows' boosts fly to the pieces that stay
+      for (const b of w.boosts) {
+        const dot = this.add.circle(cx(b.from), cy(b.from), 11, boostColor(b.boost));
+        this.fx.add(dot);
+        this.tweens.add({
+          targets: dot,
+          x: cx(b.to),
+          y: cy(b.to),
+          duration: 160 / gameSpeed(),
+          onComplete: () => dot.destroy(),
+        });
+        const sp = this.sprites.get(b.id);
+        if (sp) {
+          sp.boosts.push(b.boost);
+          this.drawMarks(sp);
+        }
+      }
+      for (const b of w.blocks) this.pop(b.id);
+      // The enemy as it was hit (a beaten one shows empty before the next comes)
+      if (w.kills) {
+        this.refreshBars(level, 0, this.enemyMaxShown(level, w));
+        this.float(W / 2, 150, t('撃破！'), '#ffd84a', 40);
+        sfx('enemyDown');
+      } else this.refreshBars(w.level, w.enemyHp, w.enemyMax);
+      await this.wait(w.boosts.length ? 200 : 110);
+      // Fall and refill
+      const above = new Map<number, number>();
+      for (const a of w.after) {
+        let sp = this.sprites.get(a.id);
+        if (!sp) {
+          const col = a.cell % TRACE.board.w;
+          const k = (above.get(col) ?? 0) + 1;
+          above.set(col, k);
+          sp = this.makeSprite(a.id, a.slot, cx(a.cell), TOP - k * CELL + CELL / 2);
+          sp.root.setAlpha(0);
+        }
+        if (sp.root.x !== cx(a.cell) || sp.root.y !== cy(a.cell) || sp.root.alpha < 1)
+          this.tweens.add({
+            targets: sp.root,
+            x: cx(a.cell),
+            y: cy(a.cell),
+            alpha: 1,
+            duration: 170 / gameSpeed(),
+            ease: 'Quad.easeIn',
+          });
+      }
+      await this.wait(200);
+      level = w.level;
+      this.refreshBars(w.level, w.enemyHp, w.enemyMax);
+    }
+    if (!this.sys.isActive()) return;
+    bestLevel = Math.max(bestLevel, this.s.level);
+    this.busy = false;
+    this.rebuild();
+  }
+
+  /** The full HP of the enemy a wave beat (the wave itself carries the next enemy's) */
+  private enemyMaxShown(level: number, w: TraceWave): number {
+    return Math.round(w.enemyMax / TRACE.enemyHpGrowth ** (w.level - level));
+  }
+
+  private finish(): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.cancelPath();
+    bestLevel = Math.max(bestLevel, this.s.level);
+    sfx('runEnd');
+    const root = this.add.container(0, 0).setDepth(2000);
+    root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive());
+    root.add(panel(this, W / 2, H / 2, W - 100, 520, 'panel'));
+    root.add(ribbon(this, W / 2, H / 2 - 210, t('力尽きた')));
+    root.add(
+      this.add
+        .text(W / 2, H / 2 - 110, t('{n}体目まで', { n: this.s.level }), textStyle(44, COLORS.gold))
+        .setOrigin(0.5),
+    );
+    root.add(
+      this.add
+        .text(W / 2, H / 2 - 40, t('最大の一撃 {n}', { n: this.s.best }), textStyle(26))
+        .setOrigin(0.5),
+    );
+    root.add(
+      this.add
+        .text(
+          W / 2,
+          H / 2 + 6,
+          t('最高 {n}体目  敵の攻撃 {a}', { n: bestLevel, a: enemyAttack(this.s) }),
+          textStyle(20, COLORS.textDim),
+        )
+        .setOrigin(0.5),
+    );
+    root.add(
+      new Button(
+        this,
+        W / 2,
+        H / 2 + 100,
+        t('もう1回'),
+        () => {
+          root.destroy();
+          this.start();
+        },
+        { width: 300, height: 84, skin: 'gold' },
+      ),
+    );
+    root.add(
+      new Button(
+        this,
+        W / 2,
+        H / 2 + 196,
+        t('セットを選ぶ'),
+        () => {
+          root.destroy();
+          this.showPicker();
+        },
+        { width: 300, height: 64, skin: 'gray', fontSize: 24 },
+      ),
+    );
+  }
+}

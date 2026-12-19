@@ -625,6 +625,17 @@ export class BaseScene extends Phaser.Scene {
         }),
       );
 
+    // Trial 「なぞり」: a falling board traced by hand (core/trace.ts)
+    if (debugMenuAllowed() && save.settings.debug)
+      this.root.add(
+        new Button(this, W / 2, 524, t('試作: なぞり'), () => this.scene.start('Trace'), {
+          height: 52,
+          fontSize: 20,
+          width: 400,
+          skin: 'gold',
+        }),
+      );
+
     // 出撃
     const sortie = new Button(this, W / 2, 760, t('出撃'), () => this.goSortie(), {
       width: 460,

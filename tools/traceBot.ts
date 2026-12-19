@@ -1,0 +1,88 @@
+// Bots for the trial 「なぞり」 (core/trace.ts): how far a greedy player gets, and where the damage
+// comes from. Usage: npx tsx tools/traceBot.ts   (RUNS=200, CASCADE_MIN=4 to try another rule)
+import { Rng } from '../src/core/rng';
+import { TRACE, longestPath, newTrace, traceFire, traceTick } from '../src/core/trace';
+import type { Dir, ItemInstance } from '../src/core/types';
+
+const RUNS = Number(process.env.RUNS ?? 200);
+if (process.env.CASCADE_MIN)
+  (TRACE as { cascadeMin: number }).cascadeMin = Number(process.env.CASCADE_MIN);
+if (process.env.CASCADE_MULT)
+  (TRACE as { cascadeMult: number }).cascadeMult = Number(process.env.CASCADE_MULT);
+
+if (process.env.DIAGONAL) (TRACE as { diagonal: boolean }).diagonal = process.env.DIAGONAL === '1';
+const ALL: readonly Dir[] = ['up', 'right', 'down', 'left'];
+
+function gear(defId: string, rng: Rng, exits = 2): ItemInstance {
+  const dirs = ALL.slice()
+    .sort(() => rng.next() - 0.5)
+    .slice(0, exits);
+  return { uid: defId, defId, rarity: 'common', exits: dirs, rerollCount: 0 };
+}
+
+const SETS: Record<string, string[]> = {
+  '剣3+盾+松明': ['sword', 'dagger', 'greatsword', 'wood_shield', 'torch'],
+  '油・炎': ['oil_bottle', 'torch', 'flame_staff', 'wood_shield', 'sword'],
+  盾なし: ['sword', 'dagger', 'greatsword', 'torch', 'flame_staff'],
+  '3種類（盾あり）': ['sword', 'greatsword', 'wood_shield'],
+  '3種類だけ': ['sword', 'dagger', 'greatsword'],
+  '1種類だけ': ['sword'],
+};
+
+const median = (a: number[]) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)]!;
+const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+
+/** Seconds a move takes: finding it, then drawing it */
+const moveTime = (len: number) => 1.0 + 0.15 * len;
+
+console.log(
+  `diagonal ${TRACE.diagonal}, cascadeMin ${TRACE.cascadeMin}, cascadeMult ${TRACE.cascadeMult}, ${RUNS} runs each`,
+);
+console.log(
+  'set | level reached (median) | play seconds (median) | pieces per trace | cascades per trace | cascade damage % | techniques per run | traces using a boost %',
+);
+for (const [name, ids] of Object.entries(SETS)) {
+  const levels: number[] = [];
+  const len: number[] = [];
+  const casc: number[] = [];
+  const share: number[] = [];
+  const techs: number[] = [];
+  const boosted: number[] = [];
+  const secs: number[] = [];
+  for (let r = 0; r < RUNS; r++) {
+    const rng = new Rng(r * 31 + 7);
+    const s = newTrace(
+      r + 1,
+      ids.map((d) => gear(d, rng)),
+    );
+    let guard = 0;
+    let sec = 0;
+    while (!s.over && guard++ < 5000) {
+      const path = longestPath(s);
+      sec += moveTime(path.length);
+      traceTick(s, moveTime(path.length));
+      if (s.over) break;
+      traceFire(s, path);
+    }
+    const st = s.stats;
+    levels.push(s.level);
+    secs.push(sec);
+    len.push(st.tracedPieces / Math.max(1, st.traces));
+    casc.push(st.cascades / Math.max(1, st.traces));
+    share.push((100 * st.cascadeDamage) / Math.max(1, st.cascadeDamage + st.traceDamage));
+    techs.push(st.techs);
+    boosted.push((100 * st.boostedTraces) / Math.max(1, st.traces));
+  }
+  console.log(
+    [
+      name,
+      median(levels),
+      `${Math.round(median(secs))}s`,
+      mean(len).toFixed(2),
+      mean(casc).toFixed(2),
+      mean(share).toFixed(0),
+      mean(techs).toFixed(1),
+      mean(boosted).toFixed(0),
+    ].join(' | '),
+  );
+}
