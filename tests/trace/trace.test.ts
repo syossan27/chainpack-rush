@@ -17,7 +17,14 @@ import {
 import type { Dir, ItemInstance } from '../../src/core/types';
 import { basePower } from '../../src/core/yaku';
 import { TECHNIQUE_MULT } from '../../src/data/techniques';
-import { SKILLS, buySkill, skillBlock, skillSpent } from '../../src/data/traceSkills';
+import {
+  SKILL_NODES,
+  SKILL_TOTAL_COST,
+  buySkill,
+  skillBlock,
+  skillFx,
+  skillSpent,
+} from '../../src/data/traceSkills';
 
 const gear = (defId: string, exits: Dir[] = [], uid = defId): ItemInstance => ({
   uid,
@@ -398,17 +405,28 @@ describe('region mode', () => {
   });
 });
 
-describe('the skill tree', () => {
-  it('opens a skill only after the one above it, and charges 1, 2, 3 …', () => {
-    expect(skillBlock({}, 9, 'long')).toBe('locked');
-    expect(skillBlock({}, 0, 'power')).toBe('points');
-    let lv = buySkill({}, 1, 'power')!;
-    expect(buySkill(lv, 1, 'power')).toBeNull(); // the second level costs 2
-    lv = buySkill(lv, 2, 'power')!;
-    expect(skillSpent(lv)).toBe(3);
-    expect(skillBlock(lv, 9, 'long')).toBeNull();
-    const full = Object.fromEntries(SKILLS.map((d) => [d.id, d.max]));
-    expect(SKILLS.every((d) => skillBlock(full, 999, d.id) === 'max')).toBe(true);
+describe('the skill web', () => {
+  it('has about 60 nodes, all reachable from the start, none bought twice', () => {
+    expect(SKILL_NODES.length).toBe(61);
+    expect(new Set(SKILL_NODES.map((n) => n.id)).size).toBe(61);
+    let owned: string[] = [];
+    for (;;) {
+      const next = SKILL_NODES.find((n) => buySkill(owned, 9999, n.id));
+      if (!next) break;
+      owned = buySkill(owned, 9999, next.id)!;
+    }
+    expect(owned).toHaveLength(61);
+    expect(skillSpent(owned)).toBe(SKILL_TOTAL_COST);
+  });
+
+  it('sells only a node that touches a held one, for its cost', () => {
+    expect(skillBlock([], 99, 'a02')).toBe('far');
+    expect(skillBlock([], 0, 'a0c')).toBe('points');
+    const owned = buySkill([], 1, 'a0c')!;
+    expect(skillBlock(owned, 99, 'a0c')).toBe('owned');
+    expect(skillBlock(owned, 99, 'a02')).toBeNull();
+    expect(skillBlock(owned, 99, 'a1c')).toBeNull(); // the ring of basics is joined
+    expect(skillFx(owned).hp).toBe(20);
   });
 
   it('changes the run: more HP, a shield to start with, harder hits', () => {
@@ -416,10 +434,11 @@ describe('the skill tree', () => {
     const plain = newRegionTrace(1, SET, 'grassland', hero);
     const grown = newRegionTrace(1, SET, 'grassland', {
       ...hero,
-      skills: { power: 2, vigor: 1, ready: 1 },
+      skills: { dmg: 0.2, hp: 20, startShield: 0.1, time: 2 },
     });
     expect(grown.heroMax).toBe(120);
     expect(grown.shield).toBe(12);
+    expect(grown.run!.timeLeft).toBe(32);
     for (const s of [plain, grown]) {
       s.cells = QUIET.flat().map((slot, i) => ({ id: 1000 + i, slot, boosts: [] }));
       s.run!.foes[0]!.hp = s.run!.foes[0]!.maxHp = 1e6;
@@ -427,6 +446,17 @@ describe('the skill tree', () => {
     const a = traceFire(plain, [4 * W])![0]!.damage;
     const b = traceFire(grown, [4 * W])![0]!.damage;
     expect(b).toBe(Math.round(a * 1.2));
+  });
+
+  it('pays the arm of the weapon traced, and the same weapon twice in a row', () => {
+    const hero = { maxHp: 100, attackMult: 1, runTime: 30 };
+    const s = newRegionTrace(1, SET, 'grassland', { ...hero, skills: { arm0: 0.5, repeat: 1 } });
+    s.cells = QUIET.flat().map((slot, i) => ({ id: 1000 + i, slot, boosts: [] }));
+    s.made = 2000;
+    const p = basePower(SET[0]!); // sword: the physical arm
+    expect(traceFire(s, [4 * W])![0]!.damage).toBe(Math.round(p * 1.5));
+    const again = s.cells.findIndex((c) => c.slot === 0);
+    expect(traceFire(s, [again])![0]!.damage).toBe(Math.round(p * 1.5 * 2));
   });
 });
 

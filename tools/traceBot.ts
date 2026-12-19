@@ -12,7 +12,13 @@ import {
   traceTick,
 } from '../src/core/trace';
 import type { Dir, ItemInstance } from '../src/core/types';
-import { SKILLS, buySkill, skillCost, skillSpent, type SkillLevels } from '../src/data/traceSkills';
+import {
+  SKILL_NODES,
+  SKILL_TOTAL_COST,
+  buySkill,
+  skillFx,
+  skillSpent,
+} from '../src/data/traceSkills';
 
 const RUNS = Number(process.env.RUNS ?? 200);
 if (process.env.CASCADE_MIN)
@@ -65,12 +71,12 @@ if (REGION) {
     const slow = Number(process.env.SLOW ?? 1);
     const ids = SETS[process.env.SET ?? '剣3+盾+松明']!;
     const PLAYERS = 40;
-    const marks = [1, 5, 10, 20, 30, 40, 60, 80].filter((n) => n <= total);
+    const marks = [1, 5, 10, 20, 30, 40, 60, 80, 120, 160, 200].filter((n) => n <= total);
     const bossAt = new Map<number, number[]>();
     const loopAt = new Map<number, number[]>();
     const ptsAt = new Map<number, number[]>();
     for (let p = 0; p < PLAYERS; p++) {
-      let levels: SkillLevels = {};
+      let owned: string[] = [];
       let points = 0;
       for (let n = 1; n <= total; n++) {
         const rng = new Rng(p * 977 + n * 31 + 7);
@@ -78,7 +84,7 @@ if (REGION) {
           p * 1000 + n,
           ids.map((d) => gear(d, rng)),
           REGION,
-          { ...hero, skills: levels },
+          { ...hero, skills: skillFx(owned) },
         );
         let guard = 0;
         while (!s.over && guard++ < 5000) {
@@ -89,14 +95,14 @@ if (REGION) {
           if (s.offer) takeRelic(s, s.offer[0]!);
         }
         points += s.run!.bosses;
-        // Spend: the cheapest skill that can be bought, again and again
+        // Spend: the cheapest node that can be bought, again and again
         for (;;) {
-          const free = points - skillSpent(levels);
-          const open = SKILLS.map((d) => ({ d, next: buySkill(levels, free, d.id) }))
-            .filter((x) => x.next)
-            .sort((a, b) => skillCost(levels, a.d.id) - skillCost(levels, b.d.id));
+          const free = points - skillSpent(owned);
+          const open = SKILL_NODES.filter((d) => buySkill(owned, free, d.id)).sort(
+            (a, b) => a.cost - b.cost,
+          );
           if (!open.length) break;
-          levels = open[0]!.next!;
+          owned = buySkill(owned, free, open[0]!.id)!;
         }
         if (marks.includes(n)) {
           bossAt.set(n, [...(bossAt.get(n) ?? []), s.run!.bosses]);
@@ -108,6 +114,7 @@ if (REGION) {
     console.log(
       `region ${REGION}, gear ${RARITY}, set ${ids.join('+')}, move time ×${slow}, ${PLAYERS} players`,
     );
+    console.log(`the whole web costs ${SKILL_TOTAL_COST} points`);
     console.log(
       'run | bosses beaten in that run (mean) | loop reached (median) | points so far (mean)',
     );

@@ -29,16 +29,15 @@ import { STATUS_NAMES, getItemDef } from '../data/items';
 import { REGIONS } from '../data/regions';
 import { getRelic, type RelicId } from '../data/relics';
 import {
-  SKILLS,
-  SKILL_BRANCHES,
+  SKILL_ARMS,
+  SKILL_NODES,
   buySkill,
+  cleanOwned,
   skillBlock,
-  skillCost,
-  skillLevel,
+  skillFx,
+  skillSeen,
   skillSpent,
-  type SkillBranch,
-  type SkillDef,
-  type SkillLevels,
+  type SkillNode,
 } from '../data/traceSkills';
 import { getTechnique } from '../data/techniques';
 import { t } from '../i18n';
@@ -61,33 +60,30 @@ let bestLevel = 1;
 /** The region whose enemies the run fights (null: the trial's own enemy, one after another) */
 let regionId: string | null = REGIONS[0]!.id;
 /** Consumables used in the run in play (the save keeps them: the trial only reads it) */
-let usedItems = new Set<string>();
+let usedItems = new Map<string, number>();
 
 /**
- * The skill tree's points and levels. Kept apart from the save (the trial never writes the save),
- * under its own key, so that it grows over many sessions
+ * The skill web's points and held nodes. Kept apart from the save (the trial never writes the
+ * save), under its own key, so that it grows over many sessions
  */
-const SKILL_KEY = 'bp30.trial.traceSkills.v1';
-let tree: { points: number; levels: SkillLevels } | null = null;
+const SKILL_KEY = 'bp30.trial.traceSkills.v2';
+let tree: { points: number; owned: string[] } | null = null;
 
-function skillTree(): { points: number; levels: SkillLevels } {
+function skillTree(): { points: number; owned: string[] } {
   if (tree) return tree;
-  tree = { points: 0, levels: {} };
+  tree = { points: 0, owned: [] };
   try {
     const raw = JSON.parse(localStorage.getItem(SKILL_KEY) ?? 'null') as unknown;
     if (raw && typeof raw === 'object') {
-      const o = raw as { points?: unknown; levels?: unknown };
+      const o = raw as { points?: unknown; owned?: unknown };
       if (typeof o.points === 'number' && o.points >= 0) tree.points = Math.floor(o.points);
-      if (o.levels && typeof o.levels === 'object')
-        for (const d of SKILLS) {
-          const v = (o.levels as Record<string, unknown>)[d.id];
-          if (typeof v === 'number' && v > 0) tree.levels[d.id] = Math.min(d.max, Math.floor(v));
-        }
+      if (Array.isArray(o.owned))
+        tree.owned = cleanOwned(o.owned.filter((x): x is string => typeof x === 'string'));
       // Never more spent than earned
-      if (skillSpent(tree.levels) > tree.points) tree.levels = {};
+      if (skillSpent(tree.owned) > tree.points) tree.owned = [];
     }
   } catch {
-    // No storage: the tree lasts while the app is open
+    // No storage: the web lasts while the app is open
   }
   return tree;
 }
@@ -100,16 +96,15 @@ function saveSkillTree(): void {
   }
 }
 
-function skillText(d: SkillDef, level: number): string {
-  const v = d.value * Math.max(1, level);
-  return t(d.text, { v: d.percent ? Math.round(v * 100) : v });
+function skillText(n: SkillNode): string {
+  return t(n.text, {
+    v: n.shown ?? '',
+    el: n.arm >= 0 ? t(SKILL_ARMS[n.arm]!.label) : '',
+  });
 }
 
-const BRANCH_NAME: Record<SkillBranch, () => string> = {
-  attack: () => t('攻めの枝'),
-  guard: () => t('守りの枝'),
-  craft: () => t('技の枝'),
-};
+/** Pixels per step of the web, and where its middle sits in the dialog */
+const WEB_STEP = 82;
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const cx = (cell: number) => LEFT + (cell % TRACE.board.w) * CELL + CELL / 2;
@@ -307,11 +302,11 @@ export class TraceScene extends Phaser.Scene {
       ? // The star rewards are gone here: the skill tree stands in for them
         newRegionTrace(seed, this.pickedItems(), regionId, {
           ...heroFrom(getSave().upgrades, 0),
-          skills: skillTree().levels,
+          skills: skillFx(skillTree().owned),
         })
       : newTrace(seed, this.pickedItems());
     this.s = run;
-    usedItems = new Set();
+    usedItems = new Map();
     this.ended = false;
     this.busy = false;
     this.path = [];
@@ -500,116 +495,200 @@ export class TraceScene extends Phaser.Scene {
     );
   }
 
-  /** The skill tree: three branches, bought with the points bosses give. Opens over anything */
+  /**
+   * The skill web: drag to look around, tap a node to read it. A node shows once it touches a held
+   * one; the rest are dim shapes. Opens over anything
+   */
   private showSkills(): void {
     const root = this.add.container(0, 0).setDepth(3000);
-    const body = this.add.container(0, 0);
-    let chosen: SkillDef = SKILLS[0]!;
+    const viewTop = H / 2 - 400;
+    const viewH = 600;
+    const midY = viewTop + viewH / 2;
+    const web = this.add.container(W / 2, midY);
+    const info = this.add.container(0, 0);
+    const pointsText = this.add
+      .text(W / 2, H / 2 - 440, '', textStyle(30, COLORS.gold))
+      .setOrigin(0.5);
+    let chosen: SkillNode | null = null;
+
     const draw = () => {
-      body.removeAll(true);
+      web.removeAll(true);
+      info.removeAll(true);
       const tr = skillTree();
-      const free = tr.points - skillSpent(tr.levels);
-      body.add(
-        this.add
-          .text(
-            W / 2,
-            H / 2 - 440,
-            t('スキルポイント {n}', { n: free }),
-            textStyle(30, COLORS.gold),
-          )
-          .setOrigin(0.5),
-      );
-      SKILL_BRANCHES.forEach((b, col) => {
-        const x = 130 + col * 230;
-        body.add(
-          this.add
-            .text(x, H / 2 - 384, BRANCH_NAME[b](), textStyle(24, COLORS.textDim))
-            .setOrigin(0.5),
-        );
-        SKILLS.filter((d) => d.branch === b).forEach((d, row) => {
-          const y = H / 2 - 300 + row * 124;
-          const lv = skillLevel(tr.levels, d.id);
-          const block = skillBlock(tr.levels, free, d.id);
-          const card = panel(this, x, y, 214, 110, 'inset');
-          card.setAlpha(block === 'locked' ? 0.45 : 1);
-          body.add(card);
-          if (d === chosen) {
-            const g = this.add.graphics();
-            g.lineStyle(5, 0xffd84a, 1).strokeRoundedRect(x - 107, y - 55, 214, 110, 10);
-            body.add(g);
-          }
-          body.add(
-            fitText(
-              this.add
-                .text(x, y - 22, t(d.name), textStyle(24, lv > 0 ? COLORS.gold : COLORS.text))
-                .setOrigin(0.5),
-              196,
-            ),
-          );
-          body.add(
+      const owned = new Set(cleanOwned(tr.owned));
+      const free = tr.points - skillSpent(tr.owned);
+      pointsText.setText(t('スキルポイント {n}', { n: free }));
+      const g = this.add.graphics();
+      web.add(g);
+      const px = (n: SkillNode) => [n.x * WEB_STEP, n.y * WEB_STEP] as const;
+      for (const n of SKILL_NODES)
+        for (const l of n.links) {
+          if (l < n.id) continue;
+          const m = SKILL_NODES.find((x) => x.id === l)!;
+          const lit = owned.has(n.id) && owned.has(m.id);
+          g.lineStyle(lit ? 6 : 3, lit ? 0xffd84a : 0x4a4458, 1);
+          g.lineBetween(...px(n), ...px(m));
+        }
+      for (const n of SKILL_NODES) {
+        const [x, y] = px(n);
+        const has = owned.has(n.id);
+        const seen = skillSeen(tr.owned, n.id);
+        const color = n.arm >= 0 ? SKILL_ARMS[n.arm]!.color : 0xffd84a;
+        const r = n.kind === 'big' || n.kind === 'start' ? 30 : n.kind === 'system' ? 28 : 20;
+        g.fillStyle(0x15121c, 1);
+        g.lineStyle(has ? 5 : 3, has ? 0xffd84a : seen ? color : 0x4a4458, 1);
+        if (n.kind === 'system') {
+          g.fillRect(x - r, y - r, r * 2, r * 2);
+          if (has) g.fillStyle(color, 1).fillRect(x - r + 6, y - r + 6, r * 2 - 12, r * 2 - 12);
+          g.strokeRect(x - r, y - r, r * 2, r * 2);
+        } else {
+          g.fillCircle(x, y, r);
+          if (has) g.fillStyle(color, 1).fillCircle(x, y, r - 6);
+          g.strokeCircle(x, y, r);
+        }
+        if (n === chosen) g.lineStyle(4, 0xffffff, 1).strokeCircle(x, y, r + 8);
+        if (!has && n.kind !== 'start')
+          web.add(
             this.add
-              .text(x, y + 20, `${lv} / ${d.max}`, textStyle(22, COLORS.textDim))
+              .text(
+                x,
+                y,
+                seen ? `${n.cost}` : '?',
+                textStyle(seen ? 20 : 22, seen ? '#ffffff' : '#6a6474'),
+              )
               .setOrigin(0.5),
           );
-          const zone = this.add.zone(x, y, 214, 110).setInteractive();
-          zone.on('pointerup', () => {
-            chosen = d;
-            hapticLight();
-            draw();
-          });
-          body.add(zone);
-        });
+      }
+      // The arms' names at their tips
+      SKILL_ARMS.forEach((a, i) => {
+        const th = ((-90 + i * 60) * Math.PI) / 180;
+        web.add(
+          this.add
+            .text(
+              Math.cos(th) * 7.9 * WEB_STEP,
+              Math.sin(th) * 7.9 * WEB_STEP,
+              t(a.name),
+              textStyle(22, hex(a.color)),
+            )
+            .setOrigin(0.5),
+        );
       });
-      // The chosen skill: what the next level gives, and the way to it
-      const lv = skillLevel(tr.levels, chosen.id);
-      const block = skillBlock(tr.levels, free, chosen.id);
-      body.add(
-        fitText(
+      // The chosen node: what it gives, and the way to it
+      if (!chosen) {
+        info.add(
           this.add
             .text(
               W / 2,
-              H / 2 + 222,
-              skillText(chosen, Math.min(chosen.max, lv + 1)),
-              textStyle(24),
+              H / 2 + 262,
+              t('動かして見わたす。タップで中身を見る'),
+              textStyle(22, COLORS.textDim),
             )
             .setOrigin(0.5),
+        );
+        return;
+      }
+      const seen = skillSeen(tr.owned, chosen.id);
+      const block = skillBlock(tr.owned, free, chosen.id);
+      const title = !seen ? t('？？？') : chosen.name ? t(chosen.name) : skillText(chosen);
+      info.add(
+        fitText(
+          this.add.text(W / 2, H / 2 + 228, title, textStyle(26, COLORS.gold)).setOrigin(0.5),
           W - 110,
         ),
       );
+      if (seen && chosen.name)
+        info.add(
+          fitText(
+            this.add.text(W / 2, H / 2 + 266, skillText(chosen), textStyle(22)).setOrigin(0.5),
+            W - 110,
+          ),
+        );
       const label =
-        block === 'max'
-          ? t('最大')
-          : block === 'locked'
-            ? t('上のスキルが先')
-            : t('覚える（{n}ポイント）', { n: skillCost(tr.levels, chosen.id) });
-      const buy = new Button(
-        this,
-        W / 2,
-        H / 2 + 300,
-        label,
-        () => {
-          const next = buySkill(tr.levels, free, chosen.id);
-          if (!next) return;
-          tr.levels = next;
-          saveSkillTree();
-          sfx('openLegend');
-          hapticMedium();
-          draw();
-        },
-        { width: 380, height: 76, skin: block ? 'gray' : 'gold', fontSize: 26 },
+        block === 'owned'
+          ? t('覚えている')
+          : block === 'far'
+            ? t('つながっていない')
+            : t('覚える（{n}ポイント）', { n: chosen.cost });
+      const node = chosen;
+      info.add(
+        new Button(
+          this,
+          W / 2,
+          H / 2 + 336,
+          label,
+          () => {
+            const next = buySkill(tr.owned, free, node.id);
+            if (!next) return;
+            tr.owned = next;
+            saveSkillTree();
+            sfx('openLegend');
+            hapticMedium();
+            draw();
+          },
+          { width: 380, height: 72, skin: block ? 'gray' : 'gold', fontSize: 26 },
+        ),
       );
-      body.add(buy);
     };
+
     root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.8).setInteractive());
     root.add(panel(this, W / 2, H / 2, W - 30, 1060, 'panel'));
+    root.add(panel(this, W / 2, midY, W - 60, viewH, 'inset'));
+    // The web shows only inside its window
+    const maskShape = this.make.graphics({}, false);
+    maskShape.fillStyle(0xffffff).fillRect(34, viewTop + 4, W - 68, viewH - 8);
+    web.setMask(maskShape.createGeometryMask());
+    root.add(web);
     root.add(ribbon(this, W / 2, H / 2 - 500, t('スキル')));
-    root.add(body);
+    root.add(pointsText);
+    root.add(info);
+
+    // Drag to look around; a tap (hardly moved) picks the node under it
+    const zone = this.add.zone(W / 2, midY, W - 60, viewH).setInteractive();
+    root.add(zone);
+    const limit = 7.2 * WEB_STEP;
+    let from: { x: number; y: number; wx: number; wy: number } | null = null;
+    let moved = 0;
+    zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      from = { x: p.worldX, y: p.worldY, wx: web.x, wy: web.y };
+      moved = 0;
+    });
+    zone.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!from || !p.isDown) return;
+      moved = Math.max(moved, Math.hypot(p.worldX - from.x, p.worldY - from.y));
+      web.x = Phaser.Math.Clamp(from.wx + p.worldX - from.x, W / 2 - limit, W / 2 + limit);
+      web.y = Phaser.Math.Clamp(from.wy + p.worldY - from.y, midY - limit, midY + limit);
+    });
+    const up = (p: Phaser.Input.Pointer) => {
+      if (!from) return;
+      from = null;
+      if (moved > 12) return;
+      const lx = p.worldX - web.x;
+      const ly = p.worldY - web.y;
+      let best: SkillNode | null = null;
+      let bestD = 44;
+      for (const n of SKILL_NODES) {
+        if (n.kind === 'start') continue;
+        const d = Math.hypot(n.x * WEB_STEP - lx, n.y * WEB_STEP - ly);
+        if (d < bestD) {
+          best = n;
+          bestD = d;
+        }
+      }
+      if (best) {
+        chosen = best;
+        hapticLight();
+        draw();
+      }
+    };
+    zone.on('pointerup', up);
+    zone.on('pointerout', () => (from = null));
+
     root.add(
       fitText(
         this.add
           .text(
             W / 2,
-            H / 2 + 372,
+            H / 2 + 392,
             t('ボスを倒すたびに1ポイント。次の出撃から効く'),
             textStyle(20, COLORS.textDim),
           )
@@ -621,23 +700,28 @@ export class TraceScene extends Phaser.Scene {
       new Button(
         this,
         200,
-        H / 2 + 450,
+        H / 2 + 456,
         t('振り直す'),
         () => {
-          skillTree().levels = {};
+          skillTree().owned = [];
           saveSkillTree();
           draw();
         },
-        { width: 220, height: 68, skin: 'gray', fontSize: 24 },
+        { width: 220, height: 64, skin: 'gray', fontSize: 24 },
       ),
     );
     root.add(
-      new Button(this, W - 200, H / 2 + 450, t('閉じる'), () => root.destroy(), {
-        width: 220,
-        height: 68,
-        skin: 'gray',
-        fontSize: 24,
-      }),
+      new Button(
+        this,
+        W - 200,
+        H / 2 + 456,
+        t('閉じる'),
+        () => {
+          maskShape.destroy();
+          root.destroy();
+        },
+        { width: 220, height: 64, skin: 'gray', fontSize: 24 },
+      ),
     );
     draw();
   }
@@ -734,13 +818,14 @@ export class TraceScene extends Phaser.Scene {
       const ic = new ItemIcon(this, x, 0, it, 60);
       const effect = getItemDef(it.defId).effect;
       const usable = !!effect && effect !== 'rally' && effect !== 'critUp';
-      if (usedItems.has(it.uid) || !usable) ic.setAlpha(0.3);
+      const uses = 1 + (this.s.skills?.itemTwice ? 1 : 0);
+      if ((usedItems.get(it.uid) ?? 0) >= uses || !usable) ic.setAlpha(0.3);
       else {
         ic.setSize(72, 60).setInteractive();
         ic.on('pointerup', () => {
           if (this.busy || this.picking || this.ended || !effect) return;
           if (!traceConsume(this.s, effect)) return;
-          usedItems.add(it.uid);
+          usedItems.set(it.uid, (usedItems.get(it.uid) ?? 0) + 1);
           sfx('defense');
           hapticMedium();
           this.refreshBars();

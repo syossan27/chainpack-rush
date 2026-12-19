@@ -37,7 +37,7 @@ import { getEnemyDef } from '../data/enemies';
 import { getItemDef } from '../data/items';
 import { REGIONS, type RegionDef } from '../data/regions';
 import type { RelicId } from '../data/relics';
-import { skillValue, type SkillLevels } from '../data/traceSkills';
+import { skillArmOf, type SkillFx, type SkillFxKey } from '../data/traceSkills';
 import { TECHNIQUES, TECHNIQUE_MULT, type TechniqueDef } from '../data/techniques';
 import { findCombo } from './damage';
 import { rollLoop } from './layout';
@@ -160,8 +160,8 @@ export interface TraceHero {
   maxHp: number;
   attackMult: number;
   runTime: number;
-  /** The skill tree's levels (data/traceSkills.ts) */
-  skills?: SkillLevels;
+  /** What the skill web gives (data/traceSkills.ts: skillFx) */
+  skills?: SkillFx;
 }
 
 export interface RegionRun {
@@ -239,8 +239,10 @@ export interface TraceState {
   offer: RelicId[] | null;
   /** Region mode: the real enemies (then level / enemyHp / enemyMax are not used) */
   run?: RegionRun;
-  /** Region mode: the skill tree's levels */
-  skills?: SkillLevels;
+  /** Region mode: what the skill web gives */
+  skills?: SkillFx;
+  /** The weapon of the trace before this one (for the web's 連斬) */
+  lastTraced?: string;
   stats: TraceStats;
 }
 
@@ -276,6 +278,11 @@ export interface TraceWave {
   level: number;
   /** Region mode */
   foes?: FoeView;
+}
+
+/** One of the skill web's sums (0 without it) */
+function sk(s: TraceState, key: SkillFxKey): number {
+  return s.skills?.[key] ?? 0;
 }
 
 /** A piece's weapon (null: ×) */
@@ -488,8 +495,8 @@ export function newRegionTrace(
     bossCame: false,
     rng: new Rng(seed * 7919 + 13),
     made: 0,
-    timeLeft: hero.runTime,
-    attackMult: hero.attackMult * (1 + skillValue(hero.skills, 'power')),
+    timeLeft: hero.runTime + (hero.skills?.time ?? 0),
+    attackMult: hero.attackMult * (1 + (hero.skills?.dmg ?? 0)),
     summonClock: 0,
     stopLeft: 0,
     goblinDone: false,
@@ -502,9 +509,10 @@ export function newRegionTrace(
   nextFoes(r);
   s.run = r;
   s.skills = hero.skills ?? {};
-  s.heroMax = Math.round(hero.maxHp + skillValue(hero.skills, 'vigor'));
+  s.heroMax = Math.round(hero.maxHp + sk(s, 'hp'));
   s.heroHp = s.heroMax;
-  s.shield = s.heroMax * skillValue(hero.skills, 'ready');
+  s.shield = s.heroMax * sk(s, 'startShield');
+  if (sk(s, 'startRelic')) offerRelics(s);
   return s;
 }
 
@@ -530,7 +538,9 @@ function viewOf(r: RegionRun, v: Omit<FoeView, 'loop' | 'front' | 'count'>): Foe
 
 /** Take a beaten enemy off the field and count what it pays. True: it was the boss */
 function killFoe(r: RegionRun, f: Foe): boolean {
-  r.foes.splice(r.foes.indexOf(f), 1);
+  const at = r.foes.indexOf(f);
+  if (at < 0) return false;
+  r.foes.splice(at, 1);
   if (f.escort) return false;
   const def = getEnemyDef(f.defId);
   r.kills++;
@@ -576,7 +586,8 @@ function hurt(f: Foe, dmg: number): void {
 function settle(s: TraceState, r: RegionRun, bossKilled: boolean): void {
   if (r.foes.length === 0) nextFoes(r);
   if (!bossKilled) return;
-  s.heroHp = Math.min(s.heroMax, s.heroHp + s.heroMax * skillValue(s.skills, 'rally'));
+  s.heroHp = Math.min(s.heroMax, s.heroHp + s.heroMax * sk(s, 'bossHeal'));
+  r.timeLeft += sk(s, 'bossTime');
   offerRelics(s);
 }
 
@@ -596,9 +607,9 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
     const f = r.foes[0]!;
     const def = getEnemyDef(f.defId);
     const combo = findCombo(weapon.element, f.statuses);
-    const linger = skillValue(s.skills, 'linger');
+    const linger = sk(s, 'linger');
     const comboMult = combo
-      ? combo.mult * (1 + skillValue(s.skills, 'combo'))
+      ? combo.mult * (1 + sk(s, 'combo'))
       : f.statuses.size > 0
         ? STATUS.exposedMult
         : 1;
@@ -606,23 +617,37 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
       f.statuses.delete(combo.status);
       combos.push(combo.label);
       if (combo.name === 'purify')
-        s.heroHp = Math.min(s.heroMax, s.heroHp + s.heroMax * LIGHT_DARK.purifyHeal);
-      else if (combo.name === 'seal') f.stun = Math.max(f.stun, LIGHT_DARK.sealSeconds);
+        s.heroHp = Math.min(
+          s.heroMax,
+          s.heroHp + s.heroMax * LIGHT_DARK.purifyHeal * (1 + sk(s, 'purify')),
+        );
+      else if (combo.name === 'seal')
+        f.stun = Math.max(f.stun, LIGHT_DARK.sealSeconds + sk(s, 'seal'));
       else if (combo.name === 'shatter' && def.ability === 'damageThreshold')
         f.guardBroken = BOSS.guardBreakSeconds;
     }
     const mult = (r.region.resist?.[element] ?? 1) * (def.resist?.[element] ?? 1) * comboMult;
     const eff = left * mult;
-    if (guardStops(f, eff)) {
+    if (!sk(s, 'pierceGuard') && guardStops(f, eff)) {
       blocked = true;
       break;
     }
+    // 大感電: a share of a shock also reaches everyone else in the group
+    if (combo?.name === 'shock' && sk(s, 'shock') > 0)
+      for (const o of r.foes.slice(1)) {
+        hurt(o, Math.min(eff, f.hp) * sk(s, 'shock'));
+        if (o.hp <= 0) {
+          killed.push(o.defId);
+          if (killFoe(r, o)) bossKilled = true;
+        }
+      }
     if (eff < f.hp) {
       hurt(f, eff);
       if (weapon.applies) {
         setStatus(f, weapon.applies, linger);
+        if (weapon.applies === 'frozen') f.stun += sk(s, 'freeze');
         if (weapon.applies === 'poison') {
-          f.poisonDps = Math.max(f.poisonDps, eff * POISON.dpsRatio);
+          f.poisonDps = Math.max(f.poisonDps, eff * POISON.dpsRatio * (1 + sk(s, 'poison')));
           f.poisonLayers = Math.max(1, f.poisonLayers);
         }
       }
@@ -651,8 +676,10 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
     left -= f.hp / mult;
     killed.push(f.defId);
     if (killFoe(r, f)) bossKilled = true;
+    // 延焼: what is left goes on into the next group (never past a boss)
+    if (r.foes.length === 0 && !bossKilled && left > 0 && sk(s, 'carry')) nextFoes(r);
   }
-  // The next group only comes once this one is gone: what is left of the firing is lost
+  // Without it, the next group only comes once this one is gone: the rest of the firing is lost
   settle(s, r, bossKilled);
   return viewOf(r, { killed, combos, blocked, bossKilled });
 }
@@ -758,7 +785,7 @@ function regionTick(s: TraceState, r: RegionRun, dt: number): EnemyHit[] {
     while (f.clock <= 0 && !s.over) {
       f.clock += f.interval;
       const damage = Math.round(
-        f.atk * (f.statuses.has('bound') ? 1 - LIGHT_DARK.boundAtkDown : 1),
+        f.atk * (f.statuses.has('bound') ? 1 - LIGHT_DARK.boundAtkDown : 1) * (1 - sk(s, 'taken')),
       );
       const blocked = Math.min(s.shield, damage);
       s.shield -= blocked;
@@ -774,10 +801,10 @@ function regionTick(s: TraceState, r: RegionRun, dt: number): EnemyHit[] {
 }
 
 function offerRelics(s: TraceState): void {
-  if (s.relics.length >= TRACE.relic.max) return;
+  if (s.relics.length >= TRACE.relic.max + sk(s, 'relicMax')) return;
   const pool = TRACE_RELICS.filter((id) => !s.relics.includes(id));
   const offer: RelicId[] = [];
-  while (pool.length && offer.length < TRACE.relic.offer)
+  while (pool.length && offer.length < TRACE.relic.offer + sk(s, 'relicOffer'))
     offer.push(pool.splice(s.rng.int(pool.length), 1)[0]!);
   if (offer.length) s.offer = offer;
 }
@@ -834,12 +861,15 @@ function fire(
   const defId = item.defId;
   const guardGear = getItemDef(defId).kind === 'defense';
   // The hero's attack upgrades count for attack gear only, as in the main game
-  const el = getItemDef(defId).element;
-  const elemental = !guardGear && !!el && el !== 'physical' && el !== 'blunt';
+  const wdef = getItemDef(defId);
+  const arm = guardGear ? -1 : skillArmOf(wdef.element, wdef.applies === 'poison');
   const power =
     basePower(item) *
-    (guardGear ? 1 : (s.run?.attackMult ?? 1)) *
-    (elemental ? 1 + skillValue(s.skills, 'element') : 1);
+    (guardGear
+      ? 1 + sk(s, 'guardGear')
+      : (s.run?.attackMult ?? 1) * (arm >= 0 ? 1 + sk(s, `arm${arm}` as SkillFxKey) : 1));
+  const again = kind === 'trace' && s.lastTraced === defId;
+  if (kind === 'trace') s.lastTraced = defId;
 
   // Techniques: the weapons of the last three traces. A cascade can finish one but never breaks one
   let tech: TechniqueDef | undefined;
@@ -852,11 +882,11 @@ function fire(
     if (tech) s.history = [];
   }
   const all =
-    (kind === 'cascade' ? TRACE.cascadeMult * (1 + skillValue(s.skills, 'cascade')) : 1) *
-    (kind === 'trace' && cells.length >= TRACE.relic.fistMin
-      ? 1 + skillValue(s.skills, 'long')
-      : 1) *
-    (tech ? TECHNIQUE_MULT + skillValue(s.skills, 'finisher') : 1);
+    (kind === 'cascade' ? TRACE.cascadeMult * (1 + sk(s, 'cascade')) : 1) *
+    (kind === 'trace' && cells.length >= TRACE.relic.fistMin ? 1 + sk(s, 'long') : 1) *
+    (kind === 'trace' && cells.length <= 2 ? 1 + sk(s, 'short') : 1) *
+    (again ? 1 + sk(s, 'repeat') : 1) *
+    (tech ? TECHNIQUE_MULT + sk(s, 'finisher') : 1);
 
   // Relics pay for how the path was traced
   const R = TRACE.relic;
@@ -872,11 +902,14 @@ function fire(
   cells.forEach((cell, i) => {
     const p = s.cells[cell]!;
     let step = TRACE.growth ** i * all * (long ? R.fist : 1);
-    if (traced && i > 0 && has('eye')) {
+    if (traced && i > 0) {
       const prev = cells[i - 1]!;
       if (prev % bw !== cell % bw && Math.floor(prev / bw) !== Math.floor(cell / bw)) {
-        step *= R.eye;
-        paid.add('eye');
+        step *= 1 + sk(s, 'diag');
+        if (has('eye')) {
+          step *= R.eye;
+          paid.add('eye');
+        }
       }
     }
     if (traced && has('bell') && i === cells.length - 1) {
@@ -960,10 +993,7 @@ function fire(
   s.cells = next;
 
   // The numbers
-  s.shield = Math.min(
-    s.heroMax * (TRACE.shieldCap + skillValue(s.skills, 'bulwark')),
-    s.shield + guard,
-  );
+  s.shield = Math.min(s.heroMax * (TRACE.shieldCap + sk(s, 'shieldCap')), s.shield + guard);
   s.best = Math.max(s.best, damage);
   let kills = 0;
   let foes: FoeView | undefined;
@@ -1039,7 +1069,7 @@ function cascadeGroup(s: TraceState, fresh: ReadonlySet<number>): number[] | nul
     if (!fresh.has(p.id) || done.has(cell)) return;
     const g = groupAt(s, cell);
     for (const c of g) done.add(c);
-    const min = TRACE.cascadeMin - skillValue(s.skills, 'crumble');
+    const min = TRACE.cascadeMin - (sk(s, 'crumble') ? 1 : 0);
     if (g.length >= min && (!best || g.length > best.length)) best = g;
   });
   return best;
