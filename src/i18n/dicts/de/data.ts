@@ -475,8 +475,8 @@ export const DATA: Dict = {
     'Nur 3 Arten im Set, der Rest fällt als ×. Wie viel Schaden schaffst du am Burgwall?',
   '6個なぞって発火する': 'Ziehe 6 Teile nach und löse sie aus',
   '10個なぞって発火する': 'Ziehe 10 Teile nach und löse sie aus',
-  '15個なぞって発火する': 'Ziehe 15 Teile nach und löse sie aus',
-  '20個なぞって発火する': 'Ziehe 20 Teile nach und löse sie aus',
+  '13個なぞって発火する': 'Ziehe 13 Teile nach und löse sie aus',
+  '16個なぞって発火する': 'Ziehe 16 Teile nach und löse sie aus',
   '単体、特殊能力なし': 'Kämpft allein, keine Spezialfähigkeit',
   取り巻きゴブリンを常に4体呼ぶ: 'Hat immer 4 Goblin-Helfer dabei',
   '一撃120未満のダメージを無効（長くなぞって崩す）':

@@ -475,8 +475,8 @@ export const DATA: Dict = {
     'Set hanya 3 jenis; sisanya jatuh sebagai ×. Seberapa besar kerusakan yang bisa kamu berikan di Benteng?',
   '6個なぞって発火する': 'Telusuri 6 keping lalu picu',
   '10個なぞって発火する': 'Telusuri 10 keping lalu picu',
-  '15個なぞって発火する': 'Telusuri 15 keping lalu picu',
-  '20個なぞって発火する': 'Telusuri 20 keping lalu picu',
+  '13個なぞって発火する': 'Telusuri 13 keping lalu picu',
+  '16個なぞって発火する': 'Telusuri 16 keping lalu picu',
   '単体、特殊能力なし': 'Bertarung sendirian, tanpa kemampuan khusus',
   取り巻きゴブリンを常に4体呼ぶ: 'Selalu ditemani 4 Goblin pengawal',
   '一撃120未満のダメージを無効（長くなぞって崩す）':

@@ -85,6 +85,7 @@ interface Mark {
   points: number;
   nodes: number;
   power: number;
+  longest: number;
 }
 
 function play(player: number): Mark {
@@ -99,6 +100,7 @@ function play(player: number): Mark {
     points: 0,
     nodes: 0,
     power: 0,
+    longest: 0,
   };
   let dry = 0;
   let back = 0;
@@ -173,6 +175,7 @@ function play(player: number): Mark {
   mark.points = save.trace.points;
   mark.nodes = save.trace.owned.length;
   mark.power = mean(pickSet(save).map((i) => basePower(i)));
+  mark.longest = save.stats.maxStep;
   return mark;
 }
 
@@ -198,3 +201,4 @@ console.log(
     `skill points ${mean(marks.map((m) => m.points)).toFixed(0)}, nodes held ${mean(marks.map((m) => m.nodes)).toFixed(0)}/60; ` +
     `mean set power at the end ${mean(marks.map((m) => m.power)).toFixed(0)}`,
 );
+console.log(`longest trace over all runs, per bot: ${marks.map((m) => m.longest).join(', ')}`);

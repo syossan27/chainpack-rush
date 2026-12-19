@@ -1136,7 +1136,8 @@ export class TraceScene extends Phaser.Scene {
   }
 
   private onDown(p: Phaser.Input.Pointer): void {
-    if (this.busy || this.picking || this.ended) return;
+    // A tap that moves a guide on must not also fire the piece under it
+    if (this.busy || this.picking || this.ended || this.guiding) return;
     const cell = this.cellAt(p, false);
     if (cell < 0 || !canExtend(this.s, [], cell)) return;
     this.dragging = true;

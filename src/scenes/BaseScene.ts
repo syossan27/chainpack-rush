@@ -1539,7 +1539,7 @@ export class BaseScene extends Phaser.Scene {
         {
           rect: { x: W / 2, y: 760, w: 476, h: 132 },
           text: t(
-            'ようこそ！\n勇者が自動で進んで、敵と戦うゲームだよ。\nまずは「出撃」を押してみよう！',
+            'ようこそ！\n落ちてくる武器をなぞって、敵と戦うゲームだよ。\nまずは「出撃」を押してみよう！',
           ),
           onTap: () => this.goSortie(),
         },

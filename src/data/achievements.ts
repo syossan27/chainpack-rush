@@ -59,16 +59,16 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   {
     id: 'step_14',
     name: '連鎖の達人',
-    desc: '15個なぞって発火する',
+    desc: '13個なぞって発火する',
     reward: 600,
-    check: { kind: 'maxStep', n: 15 },
+    check: { kind: 'maxStep', n: 13 },
   },
   {
     id: 'step_18',
     name: '終わらない連鎖',
-    desc: '20個なぞって発火する',
+    desc: '16個なぞって発火する',
     reward: 1500,
-    check: { kind: 'maxStep', n: 20 },
+    check: { kind: 'maxStep', n: 16 },
   },
   {
     id: 'dmg_200',

@@ -465,8 +465,8 @@ export const DATA: Dict = {
     'Only 3 kinds in your set; the rest fall as ×. How much damage can you deal at the Ramparts?',
   '6個なぞって発火する': 'Trace 6 pieces and fire',
   '10個なぞって発火する': 'Trace 10 pieces and fire',
-  '15個なぞって発火する': 'Trace 15 pieces and fire',
-  '20個なぞって発火する': 'Trace 20 pieces and fire',
+  '13個なぞって発火する': 'Trace 13 pieces and fire',
+  '16個なぞって発火する': 'Trace 16 pieces and fire',
   '単体、特殊能力なし': 'Fights alone, no special ability',
   取り巻きゴブリンを常に4体呼ぶ: 'Always keeps 4 Goblin minions around',
   '一撃120未満のダメージを無効（長くなぞって崩す）':

@@ -181,8 +181,8 @@ export const UI: Dict = {
   自動売却: 'Auto-Verkauf',
   'ラン後に戦利品から売ります。消耗品・アーティファクトは売りません':
     'Verkauft nach jeder Expedition aus deiner Beute. Verbrauchsitems und Artefakte nie.',
-  'ようこそ！\n勇者が自動で進んで、敵と戦うゲームだよ。\nまずは「出撃」を押してみよう！':
-    'Willkommen!\nDein Held zieht von selbst los und kämpft gegen Gegner. Tippe zuerst auf „Los!“',
+  'ようこそ！\n落ちてくる武器をなぞって、敵と戦うゲームだよ。\nまずは「出撃」を押してみよう！':
+    'Willkommen!\nZeichne die fallenden Waffen nach und kämpfe gegen Gegner. Tippe zuerst auf „Los!“',
   '合成 {gold}G': 'Fusion {gold}G',
   '合成 {have}/3': 'Fusion {have}/3',
   '{item}（{rarity}）を3つ使って、{target}の{to}を狙います（{gold}G）。\n成功率は{rate}%。失敗すると{rarity}のランダムな装備が1つ手に入ります':

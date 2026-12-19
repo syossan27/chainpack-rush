@@ -182,8 +182,8 @@ export const UI: Dict = {
   自動売却: 'Jual Otomatis',
   'ラン後に戦利品から売ります。消耗品・アーティファクトは売りません':
     'Menjual dari jarahanmu setelah tiap ekspedisi. Item sekali pakai dan Artefak tidak akan dijual.',
-  'ようこそ！\n勇者が自動で進んで、敵と戦うゲームだよ。\nまずは「出撃」を押してみよう！':
-    'Selamat datang!\nPahlawanmu akan maju dan melawan musuh sendiri. Pertama, coba ketuk "Berangkat!"',
+  'ようこそ！\n落ちてくる武器をなぞって、敵と戦うゲームだよ。\nまずは「出撃」を押してみよう！':
+    'Selamat datang!\nTelusuri senjata yang jatuh untuk melawan musuh. Pertama, coba ketuk "Berangkat!"',
   '合成 {gold}G': 'Fusi {gold}G',
   '合成 {have}/3': 'Fusi {have}/3',
   '{item}（{rarity}）を3つ使って、{target}の{to}を狙います（{gold}G）。\n成功率は{rate}%。失敗すると{rarity}のランダムな装備が1つ手に入ります':

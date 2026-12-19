@@ -475,8 +475,8 @@ export const DATA: Dict = {
     'Solo 3 tipos en el conjunto; el resto cae como ×. ¿Cuánto daño lograrás en la Muralla?',
   '6個なぞって発火する': 'Traza 6 piezas y actívalas',
   '10個なぞって発火する': 'Traza 10 piezas y actívalas',
-  '15個なぞって発火する': 'Traza 15 piezas y actívalas',
-  '20個なぞって発火する': 'Traza 20 piezas y actívalas',
+  '13個なぞって発火する': 'Traza 13 piezas y actívalas',
+  '16個なぞって発火する': 'Traza 16 piezas y actívalas',
   '単体、特殊能力なし': 'Sin escolta ni habilidad especial',
   取り巻きゴブリンを常に4体呼ぶ: 'Siempre tiene 4 Goblins de escolta',
   '一撃120未満のダメージを無効（長くなぞって崩す）':

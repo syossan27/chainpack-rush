@@ -477,8 +477,8 @@ export const DATA: Dict = {
     'Seulement 3 types dans le set ; le reste tombe en ×. Combien de dégâts feras-tu aux Remparts ?',
   '6個なぞって発火する': 'Trace 6 pièces et déclenche-les',
   '10個なぞって発火する': 'Trace 10 pièces et déclenche-les',
-  '15個なぞって発火する': 'Trace 15 pièces et déclenche-les',
-  '20個なぞって発火する': 'Trace 20 pièces et déclenche-les',
+  '13個なぞって発火する': 'Trace 13 pièces et déclenche-les',
+  '16個なぞって発火する': 'Trace 16 pièces et déclenche-les',
   '単体、特殊能力なし': 'Combat seul, sans capacité spéciale',
   取り巻きゴブリンを常に4体呼ぶ: 'Garde toujours 4 gobelins à ses côtés',
   '一撃120未満のダメージを無効（長くなぞって崩す）':

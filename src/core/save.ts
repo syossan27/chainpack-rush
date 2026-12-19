@@ -464,6 +464,12 @@ export function deserializeSave(raw: string | null | undefined): SaveData {
       const stored = save.inventory.filter((i) => !held.has(i.uid)).length;
       const room = STORAGE.baseCapacity + UPGRADES.storage.effect * save.upgrades.storage;
       save.storageBonus = Math.max(0, stored - room);
+      // Records of the old battle cannot be compared with the trace battle's: they start over
+      // (regions opened and their best loops stay)
+      save.stats.maxDamage = 0;
+      save.endless = { bestLoop: 0, bestDamage: 0 };
+      save.challenge = { period: -1, best: 0, bestLoop: 0 };
+      save.rankSent = {};
     }
     if (save.settings.lang !== 'auto' && !LANGS.includes(save.settings.lang))
       save.settings.lang = 'auto';

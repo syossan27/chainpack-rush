@@ -118,7 +118,7 @@ describe('セーブの読み書き', () => {
     expect(s.trace).toEqual({ set: [], points: 0, owned: [], techs: [] });
   });
 
-  it('版5のセーブ: 倉庫からあふれる分の枠を足し、戦闘の案内と最大連鎖の記録を戻す', () => {
+  it('版5のセーブ: 倉庫からあふれる分の枠を足し、戦闘の案内と前の戦闘の記録を戻す', () => {
     const old = JSON.parse(serializeSave(createInitialSave())) as Record<string, unknown> & {
       inventory: Record<string, unknown>[];
       stats: Record<string, number>;
@@ -138,6 +138,9 @@ describe('セーブの読み書き', () => {
       });
     old.tutorialSeen = ['home', 'run', 'board', 'loadoutGo', 'result'];
     old.stats = { ...old.stats, maxStep: 24, maxDamage: 999 };
+    old.endless = { bestLoop: 9, bestDamage: 5000 };
+    old.challenge = { period: 3, best: 7000, bestLoop: 4 };
+    old.rankSent = { 'endless-2': 9000 };
 
     const s = deserializeSave(JSON.stringify(old));
     // The potion is in a consumable slot: it is not counted
@@ -146,7 +149,10 @@ describe('セーブの読み書き', () => {
     expect(sortieBlock(s)).toBeNull();
     expect(s.tutorialSeen).toEqual(['home', 'result']);
     expect(s.stats.maxStep).toBe(0);
-    expect(s.stats.maxDamage).toBe(999);
+    expect(s.stats.maxDamage).toBe(0);
+    expect(s.endless).toEqual({ bestLoop: 0, bestDamage: 0 });
+    expect(s.challenge.best).toBe(0);
+    expect(s.rankSent).toEqual({});
     // Reading it again keeps the room and what was seen since
     s.tutorialSeen.push('run');
     s.stats.maxStep = 7;
