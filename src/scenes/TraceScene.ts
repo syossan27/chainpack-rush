@@ -3,12 +3,13 @@
 // The save is read (to offer the player's gear for the set) and never changed (see src/core/trace.ts)
 import Phaser from 'phaser';
 import { sfx, sfxChainStep } from '../audio/sfx';
-import { heroFrom } from '../core/economy';
+import type { RunResult } from '../core/combat';
+import { heroFrom, ownedArtifactIds } from '../core/economy';
+import { randomSeed } from '../core/rng';
 import { boardUids } from '../core/stack';
 import {
   TRACE,
   canExtend,
-  enemyAttack,
   newRegionTrace,
   newTrace,
   reachableTechniques,
@@ -42,58 +43,49 @@ import {
 import { getTechnique } from '../data/techniques';
 import { t } from '../i18n';
 import { hapticLight, hapticMedium } from '../platform/haptics';
-import { gameSpeed, getSave } from '../platform/store';
+import { session } from '../platform/session';
+import { gameSpeed, getSave, persist } from '../platform/store';
 import { ItemIcon } from '../ui/itemIcon';
 import { Bar, Button, fitText, panel, ribbon } from '../ui/kit/widgets';
 import { COLORS, H, W, textStyle } from '../ui/theme';
-import { DEFENSE_COLOR, ELEMENT_COLOR } from './YakuScene';
+import { DEFENSE_COLOR, ELEMENT_COLOR } from '../ui/elementColors';
 
 const CELL = 108;
 const LEFT = (W - TRACE.board.w * CELL) / 2;
 const TOP = 286;
 const POWER_COLOR = 0xffffff;
 
-/** The run in play and the set picked for it: kept while the app is open */
-let run: TraceState | null = null;
-let picked: string[] | null = null;
-let bestLevel = 1;
-/** The region whose enemies the run fights (null: the trial's own enemy, one after another) */
-let regionId: string | null = REGIONS[0]!.id;
-/** Consumables used in the run in play (the save keeps them: the trial only reads it) */
+/** Consumables used in the run in play/** How often each consumable was used in the run in play (uid → times) */
 let usedItems = new Map<string, number>();
 
-/**
- * The skill web's points and held nodes. Kept apart from the save (the trial never writes the
- * save), under its own key, so that it grows over many sessions
- */
-const SKILL_KEY = 'bp30.trial.traceSkills.v2';
-let tree: { points: number; owned: string[] } | null = null;
+/** The trial kept the skill web under its own key: carry it over into the save once */
+const OLD_SKILL_KEY = 'bp30.trial.traceSkills.v2';
 
+/** The skill web's points and held nodes (in the save) */
 function skillTree(): { points: number; owned: string[] } {
-  if (tree) return tree;
-  tree = { points: 0, owned: [] };
+  const save = getSave();
   try {
-    const raw = JSON.parse(localStorage.getItem(SKILL_KEY) ?? 'null') as unknown;
-    if (raw && typeof raw === 'object') {
-      const o = raw as { points?: unknown; owned?: unknown };
-      if (typeof o.points === 'number' && o.points >= 0) tree.points = Math.floor(o.points);
-      if (Array.isArray(o.owned))
-        tree.owned = cleanOwned(o.owned.filter((x): x is string => typeof x === 'string'));
-      // Never more spent than earned
-      if (skillSpent(tree.owned) > tree.points) tree.owned = [];
+    const raw = localStorage.getItem(OLD_SKILL_KEY);
+    if (raw) {
+      localStorage.removeItem(OLD_SKILL_KEY);
+      const o = JSON.parse(raw) as { points?: unknown; owned?: unknown };
+      if (typeof o.points === 'number' && o.points > save.trace.points && Array.isArray(o.owned)) {
+        const owned = cleanOwned(o.owned.filter((x): x is string => typeof x === 'string'));
+        if (skillSpent(owned) <= o.points) {
+          save.trace.points = Math.floor(o.points);
+          save.trace.owned = owned;
+          persist();
+        }
+      }
     }
   } catch {
-    // No storage: the web lasts while the app is open
+    // No storage, or nothing worth carrying over
   }
-  return tree;
+  return save.trace;
 }
 
 function saveSkillTree(): void {
-  try {
-    localStorage.setItem(SKILL_KEY, JSON.stringify(skillTree()));
-  } catch {
-    // See skillTree
-  }
+  persist();
 }
 
 function skillText(n: SkillNode): string {
@@ -182,15 +174,30 @@ export class TraceScene extends Phaser.Scene {
     super('Trace');
   }
 
+  /** 'set' / 'skills': opened from the stage select only to choose the set or to look at the web */
+  private menu: 'set' | 'skills' | null = null;
+  private regionId = REGIONS[0]!.id;
+  /** Bosses whose skill point is already in the save */
+  private banked = 0;
+  private seed = 1;
+
+  init(data?: { open?: 'set' | 'skills' }): void {
+    this.menu = data?.open ?? null;
+  }
+
   create(): void {
     this.cameras.main.setBackgroundColor(COLORS.bg);
+    const want = session.regionId;
+    this.regionId = REGIONS.find((r) => r.id === want)?.id ?? REGIONS[0]!.id;
     this.busy = false;
     this.picking = false;
     this.ended = false;
     this.path = [];
     this.dragging = false;
     this.sprites = new Map();
-    this.add.existing(ribbon(this, W / 2, 56, t('試作: なぞり')));
+    this.add.existing(
+      ribbon(this, W / 2, 56, t(REGIONS.find((r) => r.id === this.regionId)!.name)),
+    );
 
     panel(this, W / 2, 150, W - 40, 104, 'inset');
     this.enemyText = this.add.text(48, 122, '', textStyle(24)).setOrigin(0, 0.5);
@@ -224,22 +231,16 @@ export class TraceScene extends Phaser.Scene {
     this.setRow = this.add.container(0, 1058);
     this.itemRow = this.add.container(0, 1138);
 
-    new Button(this, 130, 1204, t('戻る'), () => this.scene.start('Base'), {
-      width: 200,
+    new Button(this, 190, 1204, t('撤退'), () => this.retreat(), {
+      width: 300,
       height: 64,
       skin: 'gray',
       icon: 'back',
     });
-    new Button(this, W / 2, 1204, t('必殺技'), () => this.showTechs(), {
-      width: 220,
+    new Button(this, W - 190, 1204, t('必殺技'), () => this.showTechs(), {
+      width: 300,
       height: 64,
       skin: 'blue',
-    });
-    new Button(this, W - 130, 1204, t('セットを選ぶ'), () => this.showPicker(), {
-      width: 220,
-      height: 64,
-      fontSize: 24,
-      skin: 'gray',
     });
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onDown(p));
@@ -247,15 +248,36 @@ export class TraceScene extends Phaser.Scene {
     this.input.on('pointerup', () => this.onUp());
     this.input.on('pointerupoutside', () => this.onUp());
 
-    const first = !run || run.over;
-    // With no run to go on with, the picker opens over a board that is only there to look at
-    if (first) run = newTrace(1, this.pickedItems());
-    this.s = run!;
-    this.rebuild();
-    if (first) {
+    if (this.menu) {
+      // Only a board to look at behind the dialog
+      this.s = newTrace(1, this.pickedItems());
       this.ended = true;
-      this.showPicker();
-    } else if (this.s.offer) this.showRelics(true);
+      this.rebuild();
+      if (this.menu === 'set') this.showPicker();
+      else this.showSkills(() => this.scene.start('StageSelect'));
+    } else this.start();
+  }
+
+  /** Leave the run with what it has earned */
+  private retreat(): void {
+    if (this.picking) return;
+    if (this.ended || !this.s.run) {
+      this.scene.start('StageSelect');
+      return;
+    }
+    if (this.busy) return;
+    this.s.over = true;
+    this.s.run.reason = 'retreat';
+    this.finish();
+  }
+
+  /** A boss beaten is a skill point at once (leaving the run early loses nothing) */
+  private bank(): void {
+    const r = this.s.run;
+    if (!r || r.bosses <= this.banked) return;
+    getSave().trace.points += r.bosses - this.banked;
+    this.banked = r.bosses;
+    persist();
   }
 
   override update(_time: number, delta: number): void {
@@ -268,6 +290,7 @@ export class TraceScene extends Phaser.Scene {
       const f = r.foes[0];
       const sig = `${r.made}:${r.foes.length}:${f ? Math.ceil(f.hp) : 0}:${f ? [...f.statuses.keys()].join() : ''}`;
       if (sig !== this.foeSig) this.refreshBars();
+      this.bank();
       if (this.s.offer) this.showRelics(true);
     }
     if (this.s.over && !hits.length) this.finish();
@@ -290,27 +313,34 @@ export class TraceScene extends Phaser.Scene {
 
   // ----- the set -----
 
+  /** The set in the save; with none chosen yet, the strongest five kinds */
   private pickedItems(): ItemInstance[] {
     const all = candidates();
-    if (!picked) picked = all.slice(0, TRACE.slots).map((i) => i.uid);
-    return picked.map((u) => all.find((i) => i.uid === u)).filter((i): i is ItemInstance => !!i);
+    const tr = getSave().trace;
+    if (!tr.set.length) {
+      tr.set = all.slice(0, TRACE.slots).map((i) => i.uid);
+      persist();
+    }
+    return tr.set.map((u) => all.find((i) => i.uid === u)).filter((i): i is ItemInstance => !!i);
   }
 
   private start(): void {
-    const seed = (Date.now() % 100000) + 1;
-    run = regionId
-      ? // The star rewards are gone here: the skill tree stands in for them
-        newRegionTrace(seed, this.pickedItems(), regionId, {
-          ...heroFrom(getSave().upgrades, 0),
-          skills: skillFx(skillTree().owned),
-        })
-      : newTrace(seed, this.pickedItems());
-    this.s = run;
+    const save = getSave();
+    this.seed = randomSeed();
+    // The star rewards are gone: the skill web stands in for them
+    this.s = newRegionTrace(this.seed, this.pickedItems(), this.regionId, {
+      ...heroFrom(save.upgrades, 0),
+      skills: skillFx(skillTree().owned),
+      ownedArtifacts: [...ownedArtifactIds(save)],
+      firstRun: save.stats.runs === 0,
+    });
     usedItems = new Map();
+    this.banked = 0;
     this.ended = false;
     this.busy = false;
     this.path = [];
     this.rebuild();
+    if (this.s.offer) this.showRelics(true);
   }
 
   private showPicker(): void {
@@ -319,6 +349,7 @@ export class TraceScene extends Phaser.Scene {
     this.cancelPath();
     const all = candidates().slice(0, 30);
     this.pickedItems();
+    const tr = getSave().trace;
     const root = this.add.container(0, 0).setDepth(2000);
     root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.75).setInteractive());
     root.add(panel(this, W / 2, H / 2, W - 40, 1040, 'panel'));
@@ -341,27 +372,6 @@ export class TraceScene extends Phaser.Scene {
       .text(W / 2, H / 2 + 346, '', { ...textStyle(20, COLORS.textDim), align: 'center' })
       .setOrigin(0.5, 0);
     root.add([count, techs]);
-    // Who to fight: the trial's own enemy, or a region the save has opened
-    const foes: (string | null)[] = [
-      null,
-      ...REGIONS.filter((r) => getSave().progress.unlocked.includes(r.id)).map((r) => r.id),
-    ];
-    const foeName = () => {
-      const r = REGIONS.find((x) => x.id === regionId);
-      return t('相手: {name}', { name: r ? t(r.name) : t('試作の敵') });
-    };
-    const foeBtn = new Button(
-      this,
-      W / 2,
-      H / 2 + 220,
-      foeName(),
-      () => {
-        regionId = foes[(foes.indexOf(regionId) + 1) % foes.length] ?? null;
-        foeBtn.setText(foeName());
-      },
-      { width: 380, height: 64, skin: 'blue', fontSize: 24 },
-    );
-    root.add(foeBtn);
     const marks = this.add.graphics();
     const size = 100;
     const perRow = 6;
@@ -369,13 +379,13 @@ export class TraceScene extends Phaser.Scene {
     const draw = () => {
       marks.clear();
       all.forEach((it, i) => {
-        if (!picked!.includes(it.uid)) return;
+        if (!tr.set.includes(it.uid)) return;
         const x = left + (i % perRow) * size;
         const y = H / 2 - 340 + Math.floor(i / perRow) * size;
         marks.lineStyle(6, 0xffd84a, 1);
         marks.strokeRoundedRect(x - size / 2 + 3, y - size / 2 + 3, size - 6, size - 6, 8);
       });
-      count.setText(t('{n} / {max}', { n: picked!.length, max: TRACE.slots }));
+      count.setText(t('{n} / {max}', { n: tr.set.length, max: TRACE.slots }));
       const can = reachableTechniques(this.pickedItems().map((i) => i.defId));
       techs.setText(
         can.length
@@ -390,9 +400,10 @@ export class TraceScene extends Phaser.Scene {
       const ic = new ItemIcon(this, x, y, it, size - 8);
       ic.setSize(size, size).setInteractive();
       ic.on('pointerup', () => {
-        if (picked!.includes(it.uid)) picked = picked!.filter((u) => u !== it.uid);
-        else if (picked!.length < TRACE.slots) picked = picked!.concat(it.uid);
+        if (tr.set.includes(it.uid)) tr.set = tr.set.filter((u) => u !== it.uid);
+        else if (tr.set.length < TRACE.slots) tr.set = tr.set.concat(it.uid);
         else return;
+        persist();
         hapticLight();
         draw();
       });
@@ -405,44 +416,14 @@ export class TraceScene extends Phaser.Scene {
         this,
         W / 2,
         H / 2 + 450,
-        t('はじめる'),
+        t('決定'),
         () => {
-          if (!picked!.length) return;
-          root.destroy();
-          this.picking = false;
-          this.start();
+          if (!tr.set.length) return;
+          this.scene.start('StageSelect');
         },
         { width: 300, height: 84, skin: 'gold' },
       ),
     );
-    root.add(
-      new Button(this, 120, H / 2 + 450, t('スキル'), () => this.showSkills(), {
-        width: 160,
-        height: 64,
-        skin: 'blue',
-        fontSize: 24,
-      }),
-    );
-    // A run in play can go on with the set it has
-    if (this.s && !this.s.over && !this.ended) {
-      const before = picked!.slice();
-      const foeBefore = regionId;
-      root.add(
-        new Button(
-          this,
-          W - 130,
-          H / 2 + 450,
-          t('閉じる'),
-          () => {
-            picked = before;
-            regionId = foeBefore;
-            root.destroy();
-            this.picking = false;
-          },
-          { width: 160, height: 64, skin: 'gray', fontSize: 24 },
-        ),
-      );
-    }
   }
 
   private showTechs(): void {
@@ -499,7 +480,7 @@ export class TraceScene extends Phaser.Scene {
    * The skill web: drag to look around, tap a node to read it. A node shows once it touches a held
    * one; the rest are dim shapes. Opens over anything
    */
-  private showSkills(): void {
+  private showSkills(onClose?: () => void): void {
     const root = this.add.container(0, 0).setDepth(3000);
     const viewTop = H / 2 - 400;
     const viewH = 600;
@@ -619,7 +600,7 @@ export class TraceScene extends Phaser.Scene {
           () => {
             const next = buySkill(tr.owned, free, node.id);
             if (!next) return;
-            tr.owned = next;
+            tr.owned = next.filter((id) => id !== 'start');
             saveSkillTree();
             sfx('openLegend');
             hapticMedium();
@@ -719,6 +700,7 @@ export class TraceScene extends Phaser.Scene {
         () => {
           maskShape.destroy();
           root.destroy();
+          onClose?.();
         },
         { width: 220, height: 64, skin: 'gray', fontSize: 24 },
       ),
@@ -1177,10 +1159,11 @@ export class TraceScene extends Phaser.Scene {
       else this.refreshBars(w.level, w.enemyHp, w.enemyMax);
     }
     if (!this.sys.isActive()) return;
-    bestLevel = Math.max(bestLevel, this.s.level);
     this.busy = false;
+    this.bank();
     this.rebuild();
-    if (this.s.offer) this.showRelics(true);
+    if (this.s.over) this.finish();
+    else if (this.s.offer) this.showRelics(true);
   }
 
   /** The full HP of the enemy a wave beat (the wave itself carries the next enemy's) */
@@ -1188,104 +1171,38 @@ export class TraceScene extends Phaser.Scene {
     return Math.round(w.enemyMax / TRACE.enemyHpGrowth ** (w.level - level));
   }
 
+  /** The run is over: hand what it earned to the result screen */
   private finish(): void {
     if (this.ended) return;
     this.ended = true;
     this.cancelPath();
-    bestLevel = Math.max(bestLevel, this.s.level);
-    sfx('runEnd');
-    const root = this.add.container(0, 0).setDepth(2000);
-    root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive());
-    root.add(panel(this, W / 2, H / 2, W - 100, 520, 'panel'));
     const r = this.s.run;
-    if (r && r.bosses > 0) {
-      skillTree().points += r.bosses;
-      saveSkillTree();
+    if (!r) {
+      this.scene.start('StageSelect');
+      return;
     }
-    if (r)
-      root.add(
-        this.add
-          .text(
-            W / 2,
-            H / 2 + 44,
-            t('スキルポイント +{n}', { n: r.bosses }),
-            textStyle(24, COLORS.gold),
-          )
-          .setOrigin(0.5),
-      );
-    root.add(
-      ribbon(this, W / 2, H / 2 - 210, r?.reason === 'timeout' ? t('時間切れ！') : t('力尽きた')),
-    );
-    root.add(
-      this.add
-        .text(
-          W / 2,
-          H / 2 - 110,
-          r ? t('到達 {loop}周目', { loop: r.loop }) : t('{n}体目まで', { n: this.s.level }),
-          textStyle(44, COLORS.gold),
-        )
-        .setOrigin(0.5),
-    );
-    root.add(
-      this.add
-        .text(
-          W / 2,
-          H / 2 - 40,
-          r
-            ? `${t('ボス撃破')} ${r.bosses}  ${t('倒した数 {n}', { n: r.kills })}`
-            : t('最大の一撃 {n}', { n: this.s.best }),
-          textStyle(26),
-        )
-        .setOrigin(0.5),
-    );
-    root.add(
-      fitText(
-        this.add
-          .text(
-            W / 2,
-            H / 2 + 6,
-            r
-              ? `${t('ゴールド')} ${r.gold}  ${t('装備 {n}個', { n: r.drops })}  ${t('（試作なので受け取れない）')}`
-              : t('最高 {n}体目  敵の攻撃 {a}', { n: bestLevel, a: enemyAttack(this.s) }),
-            textStyle(20, COLORS.textDim),
-          )
-          .setOrigin(0.5),
-        W - 160,
-      ),
-    );
-    root.add(
-      new Button(
-        this,
-        W / 2,
-        H / 2 + 100,
-        t('もう1回'),
-        () => {
-          root.destroy();
-          this.start();
-        },
-        { width: 300, height: 84, skin: 'gold' },
-      ),
-    );
-    root.add(
-      new Button(
-        this,
-        W / 2 + 130,
-        H / 2 + 196,
-        t('セットを選ぶ'),
-        () => {
-          root.destroy();
-          this.showPicker();
-        },
-        { width: 240, height: 64, skin: 'gray', fontSize: 24 },
-      ),
-    );
-    root.add(
-      new Button(this, W / 2 - 130, H / 2 + 196, t('スキル'), () => this.showSkills(), {
-        width: 240,
-        height: 64,
-        skin: 'blue',
-        fontSize: 24,
-      }),
-    );
+    this.bank();
+    sfx('runEnd');
+    const st = this.s.stats;
+    const result: RunResult = {
+      reason: r.reason ?? 'retreat',
+      usedConsumables: [...usedItems.keys()],
+      progress: 0,
+      reachedLoop: r.loop,
+      drops: r.drops,
+      stats: {
+        fires: st.traces,
+        maxStep: r.maxTrace,
+        maxDamage: this.s.best,
+        totalDamage: r.totalDamage,
+        bossesDefeated: r.bosses,
+        timeGained: r.timeGained,
+        gold: r.gold,
+        sweeps: r.sweeps,
+      },
+      ticks: 0,
+    };
+    session.lastResult = { regionId: this.regionId, result, seed: this.seed };
+    this.time.delayedCall(500, () => this.scene.start('Result'));
   }
 }

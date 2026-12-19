@@ -25,6 +25,7 @@ import {
   FIELD,
   LIGHT_DARK,
   LOOP_SCALING,
+  LOOT,
   LUCK,
   POISON,
   PROGRESS,
@@ -41,9 +42,10 @@ import { skillArmOf, type SkillFx, type SkillFxKey } from '../data/traceSkills';
 import { TECHNIQUES, TECHNIQUE_MULT, type TechniqueDef } from '../data/techniques';
 import { findCombo } from './damage';
 import { rollLoop } from './layout';
+import { rollLoot } from './loot';
 import { Rng } from './rng';
 import type { ConsumableEffect, Dir, Element, ItemDef, ItemInstance, Status } from './types';
-import { basePower } from './yaku';
+import { basePower } from './power';
 
 export const TRACE = {
   board: { w: 6, h: 5 },
@@ -141,6 +143,8 @@ export interface Foe {
   boss: boolean;
   escort: boolean;
   enraged: boolean;
+  /** The loop it came in (what its drops are rolled by) */
+  loop: number;
   elite: EliteId | null;
   /** The golden goblin: runs off when fleeLeft runs out */
   treasure: boolean;
@@ -162,6 +166,10 @@ export interface TraceHero {
   runTime: number;
   /** What the skill web gives (data/traceSkills.ts: skillFx) */
   skills?: SkillFx;
+  /** Artifact kinds already owned: they never drop again */
+  ownedArtifacts?: readonly string[];
+  /** The player's first own run: its first kill surely drops gear */
+  firstRun?: boolean;
 }
 
 export interface RegionRun {
@@ -183,10 +191,23 @@ export interface RegionRun {
   goblinDone: boolean;
   kills: number;
   bosses: number;
-  /** What the run would have paid (shown only) */
+  /** What the run pays: gold, and the gear dropped (its own random stream) */
   gold: number;
-  drops: number;
-  reason?: 'dead' | 'timeout';
+  drops: ItemInstance[];
+  lootRng: Rng;
+  /** Artifacts the player has (one of each at most), the run's own drops included */
+  artifacts: Set<string>;
+  /** The first own run never ends empty-handed */
+  promised: boolean;
+  /** Size of the group being fought when it came, and how many of it this firing has beaten */
+  groupSize: number;
+  /** Groups beaten whole by one firing (each gives time) */
+  sweeps: number;
+  /** Seconds the run was made longer */
+  timeGained: number;
+  maxTrace: number;
+  totalDamage: number;
+  reason?: 'dead' | 'timeout' | 'retreat';
 }
 
 /** The enemy side after a firing, for the screen */
@@ -407,6 +428,7 @@ function spawnFoe(r: RegionRun, defId: string, escort = false, elite: EliteId | 
     boss: def.boss,
     escort,
     enraged: false,
+    loop: r.loop,
     elite,
     treasure: false,
     fleeLeft: 0,
@@ -458,8 +480,10 @@ function startLoop(r: RegionRun): void {
 function nextFoes(r: RegionRun): void {
   while (r.foes.length === 0) {
     const g = r.groups.shift();
-    if (g) r.foes = spawnGroup(r, g);
-    else if (!r.bossCame) {
+    if (g) {
+      r.foes = spawnGroup(r, g);
+      r.groupSize = r.foes.length;
+    } else if (!r.bossCame) {
       r.bossCame = true;
       const boss = spawnFoe(r, r.bossId);
       const def = getEnemyDef(r.bossId);
@@ -469,6 +493,7 @@ function nextFoes(r: RegionRun): void {
           ? Array.from({ length: def.escortCount ?? 0 }, () => spawnFoe(r, def.escortId!, true))
           : [];
       r.foes = [...escorts, boss];
+      r.groupSize = 0;
       r.summonClock = def.summonInterval ?? 0;
     } else {
       r.loop++;
@@ -503,7 +528,15 @@ export function newRegionTrace(
     kills: 0,
     bosses: 0,
     gold: 0,
-    drops: 0,
+    drops: [],
+    lootRng: new Rng(seed * 104729 + 71),
+    artifacts: new Set(hero.ownedArtifacts ?? []),
+    promised: !!hero.firstRun,
+    groupSize: 0,
+    sweeps: 0,
+    timeGained: 0,
+    maxTrace: 0,
+    totalDamage: 0,
   };
   startLoop(r);
   nextFoes(r);
@@ -546,13 +579,56 @@ function killFoe(r: RegionRun, f: Foe): boolean {
   r.kills++;
   r.gold +=
     r.region.goldPerKill * (f.boss ? PROGRESS.bossGold : f.treasure ? TREASURE.goldKills : 1);
-  const roll = r.rng.next();
-  if (f.treasure) r.drops += TREASURE.drops;
-  else if (f.elite === 'golden') r.drops += ELITES.golden.drops;
-  else if (roll < def.dropRate * (f.boss ? 1 : r.region.loot.dropMult)) r.drops++;
+  // Drops, as the main game always rolled them: bosses, golden elites and the goblin surely drop,
+  // and theirs are rare or better
+  const roll = r.lootRng.next();
+  const promised = r.promised && r.drops.length === 0;
+  if (
+    roll < def.dropRate * (f.boss ? 1 : r.region.loot.dropMult) ||
+    f.elite === 'golden' ||
+    f.treasure ||
+    promised
+  ) {
+    const count = f.boss
+      ? LOOT.bossDrops
+      : f.treasure
+        ? TREASURE.drops
+        : f.elite
+          ? ELITES[f.elite].drops
+          : 1;
+    const good = f.boss || f.elite === 'golden' || f.treasure;
+    for (let k = 0; k < count; k++) {
+      let item = rollLoot(
+        r.lootRng,
+        f.loop,
+        `drop-${r.drops.length}`,
+        good,
+        r.region.loot,
+        promised,
+        f.treasure && k === 0 ? 'epic' : undefined,
+        r.artifacts,
+      );
+      // Origin stones have no place in this battle: roll again (a few times at most)
+      for (let n = 0; n < 8 && getItemDef(item.defId).kind === 'origin'; n++)
+        item = rollLoot(
+          r.lootRng,
+          f.loop,
+          item.uid,
+          good,
+          r.region.loot,
+          true,
+          undefined,
+          r.artifacts,
+        );
+      if (getItemDef(item.defId).kind === 'origin') continue;
+      if (getItemDef(item.defId).artifact) r.artifacts.add(item.defId);
+      r.drops.push(item);
+    }
+  }
   if (!f.boss) return false;
   r.bosses++;
   r.timeLeft += TIME_BONUS.boss;
+  r.timeGained += TIME_BONUS.boss;
   // Its escorts leave with it
   r.foes = [];
   return true;
@@ -603,6 +679,7 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
   let blocked = false;
   let bossKilled = false;
   let left = damage;
+  let sweepSize = r.foes.length === r.groupSize ? r.groupSize : 0;
   while (left > 0 && r.foes.length) {
     const f = r.foes[0]!;
     const def = getEnemyDef(f.defId);
@@ -677,9 +754,24 @@ function hitFoes(s: TraceState, r: RegionRun, damage: number, weapon: ItemDef): 
     killed.push(f.defId);
     if (killFoe(r, f)) bossKilled = true;
     // 延焼: what is left goes on into the next group (never past a boss)
-    if (r.foes.length === 0 && !bossKilled && left > 0 && sk(s, 'carry')) nextFoes(r);
+    if (r.foes.length === 0 && !bossKilled && left > 0 && sk(s, 'carry')) {
+      if (sweepSize > 1 && killed.length >= sweepSize) {
+        r.sweeps++;
+        r.timeLeft += TIME_BONUS.sweep;
+        r.timeGained += TIME_BONUS.sweep;
+      }
+      sweepSize = 0;
+      nextFoes(r);
+    }
   }
-  // Without it, the next group only comes once this one is gone: the rest of the firing is lost
+  r.totalDamage += damage - Math.max(0, left);
+  // 一網打尽: a whole group beaten by one firing gives time (not the boss, not the lone goblin)
+  if (!bossKilled && sweepSize > 1 && killed.length >= sweepSize && r.foes.length === 0) {
+    r.sweeps++;
+    r.timeLeft += TIME_BONUS.sweep;
+    r.timeGained += TIME_BONUS.sweep;
+  }
+  // Without 延焼, the next group only comes once this one is gone: the rest of the firing is lost
   settle(s, r, bossKilled);
   return viewOf(r, { killed, combos, blocked, bossKilled });
 }
@@ -1014,6 +1106,7 @@ function fire(
   if (kind === 'trace') {
     s.stats.traces++;
     s.stats.tracedPieces += cells.length;
+    if (s.run) s.run.maxTrace = Math.max(s.run.maxTrace, cells.length);
     if (boosted) s.stats.boostedTraces++;
     s.stats.traceDamage += damage;
   } else {

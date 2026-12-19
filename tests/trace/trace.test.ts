@@ -15,7 +15,7 @@ import {
   type TraceState,
 } from '../../src/core/trace';
 import type { Dir, ItemInstance } from '../../src/core/types';
-import { basePower } from '../../src/core/yaku';
+import { basePower } from '../../src/core/power';
 import { TECHNIQUE_MULT } from '../../src/data/techniques';
 import {
   SKILL_NODES,
@@ -326,7 +326,8 @@ describe('region mode', () => {
     expect(w.foes!.bossKilled).toBe(true);
     expect(r.bosses).toBe(1);
     expect(r.loop).toBe(2);
-    expect(r.timeLeft).toBe(38);
+    expect(r.timeLeft).toBe(39.5); // a group beaten whole (+1.5), then the boss (+8)
+    expect(r.sweeps).toBe(1);
     expect(s.offer).not.toBeNull();
     takeRelic(s, null);
     r.foes.forEach((f) => (f.clock = 1e9));

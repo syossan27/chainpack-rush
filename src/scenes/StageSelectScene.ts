@@ -60,39 +60,53 @@ export class StageSelectScene extends Phaser.Scene {
     );
     this.setScroll(idx * (CARD_H + 14) - 40);
 
-    new Button(this, 120, H - 80, t('戻る'), () => this.scene.start('Base'), {
-      width: 190,
+    new Button(this, 92, H - 80, t('戻る'), () => this.scene.start('Base'), {
+      width: 150,
       height: 88,
+      fontSize: 24,
       skin: 'gray',
       icon: 'back',
     });
-    new Button(this, 320, H - 80, t('配置'), () => this.scene.start('Loadout'), {
-      width: 190,
+    // The set of weapons that fall, and the skill web
+    new Button(this, 252, H - 80, t('セット'), () => this.scene.start('Trace', { open: 'set' }), {
+      width: 156,
       height: 88,
+      fontSize: 26,
       skin: 'blue',
-      icon: 'bag',
     });
-    const block = sortieBlock(save);
+    new Button(
+      this,
+      418,
+      H - 80,
+      t('スキル'),
+      () => this.scene.start('Trace', { open: 'skills' }),
+      {
+        width: 156,
+        height: 88,
+        fontSize: 26,
+        skin: 'blue',
+      },
+    );
+    // Ordinary regions are fought by tracing; a set fills itself, so no origin is needed there
+    const blocked = sortieBlock(save);
+    const block = blocked === 'noOrigin' ? null : blocked;
     // Shared by the button and the tutorial's action step
-    const sortie = () => this.scene.start('Run');
-    const go = new Button(this, W - 140, H - 80, t('出撃！'), sortie, {
-      width: 240,
+    const sortie = () => {
+      const endless = session.regionId === ENDLESS.id;
+      if (endless && sortieBlock(getSave()) === 'noOrigin') this.scene.start('Loadout');
+      else this.scene.start(endless ? 'Run' : 'Trace');
+    };
+    const go = new Button(this, W - 112, H - 80, t('出撃！'), sortie, {
+      width: 200,
       height: 100,
-      fontSize: 38,
+      fontSize: 32,
       skin: 'gold',
       icon: 'swords',
       disabled: block !== null,
     });
     if (!block)
       this.tweens.add({ targets: go, scale: 1.05, yoyo: true, repeat: -1, duration: 650 });
-    if (block === 'noOrigin') {
-      fitText(
-        this.add
-          .text(W / 2, H - 156, t('起点が盤面にありません'), textStyle(22, COLORS.textWarn))
-          .setOrigin(0.5),
-        W - 40,
-      );
-    } else if (block === 'storageFull') {
+    if (block === 'storageFull') {
       // Centered at W/2 - 90; keep clear of the sell button (left edge at W/2 + 35)
       fitText(
         this.add

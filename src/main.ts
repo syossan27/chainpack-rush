@@ -16,7 +16,6 @@ import { ResultScene } from './scenes/ResultScene';
 import { RunScene } from './scenes/RunScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
 import { TraceScene } from './scenes/TraceScene';
-import { YakuScene } from './scenes/YakuScene';
 import { COLORS, H, W } from './ui/theme';
 
 // Phaser reuses a scene's previous start data when it is started without any: after
@@ -77,7 +76,6 @@ const game = new Phaser.Game({
     DummyScene,
     RunScene,
     ResultScene,
-    YakuScene,
     TraceScene,
   ],
 });

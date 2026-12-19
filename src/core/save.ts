@@ -13,6 +13,7 @@ import { CONSUMABLE, SIM, UPGRADES, type UpgradeId } from '../config/balance';
 import { STARTER_ITEMS, getItemDef } from '../data/items';
 import { REGIONS } from '../data/regions';
 import { getTechnique } from '../data/techniques';
+import { cleanOwned, skillSpent } from '../data/traceSkills';
 import { isElement, type MasteryData } from './mastery';
 import { ITEM_SORTS, type ItemSort } from './itemSort';
 import { getBoard, isBoardId, type BoardId } from '../data/boards';
@@ -80,6 +81,27 @@ export function pickSaveRaw(values: readonly (string | null)[]): string | null {
   return values.find((v) => v !== null) ?? null;
 }
 
+export interface TraceSave {
+  set: string[];
+  points: number;
+  owned: string[];
+}
+
+function readTrace(v: unknown): TraceSave {
+  const out: TraceSave = { set: [], points: 0, owned: [] };
+  if (!isObj(v)) return out;
+  if (Array.isArray(v.set))
+    out.set = v.set.filter((u): u is string => typeof u === 'string').slice(0, 5);
+  if (isNum(v.points) && v.points >= 0) out.points = Math.floor(v.points);
+  if (Array.isArray(v.owned))
+    out.owned = cleanOwned(v.owned.filter((u): u is string => typeof u === 'string')).filter(
+      (id) => id !== 'start',
+    );
+  // Never more spent than earned
+  if (skillSpent(out.owned) > out.points) out.owned = [];
+  return out;
+}
+
 export interface SaveData {
   version: number;
   gold: number;
@@ -114,6 +136,11 @@ export interface SaveData {
   charms: CharmInstance[];
   /** The hero's mastery per element and the techniques learned (by a spark) */
   mastery: MasteryData;
+  /**
+   * The trace battle: the set of weapons that fall (uids, five at most), and the skill web's points
+   * earned (one per boss beaten) and nodes held (data/traceSkills.ts)
+   */
+  trace: TraceSave;
   /** ランキングに送った自己ベスト（シーズンごと。'challenge-3' → スコア） */
   rankSent: Record<string, number>;
   /** ランキングの報酬でもらった称号（新しい順） */
@@ -205,6 +232,7 @@ export function createInitialSave(): SaveData {
     boards: { active: 'standard', layouts: {}, charms: {} },
     charms: [],
     mastery: { points: {}, learned: [] },
+    trace: { set: [], points: 0, owned: [] },
     rankSent: {},
     titles: [],
     rankName: null,
@@ -563,6 +591,7 @@ export function deserializeSave(raw: string | null | undefined): SaveData {
         : [],
       ...(data.editingChallenge === true ? { editingChallenge: true } : {}),
       mastery: isObj(data.mastery) ? readMastery(data.mastery) : { points: {}, learned: [] },
+      trace: readTrace(data.trace),
       achievements: Array.isArray(data.achievements)
         ? data.achievements.filter((t): t is string => typeof t === 'string')
         : [],
@@ -616,6 +645,7 @@ export function deserializeSave(raw: string | null | undefined): SaveData {
     }
     // 参照の整合性: 倉庫にない uid は配置から外す
     const owned = new Set(save.inventory.map((i) => i.uid));
+    save.trace.set = save.trace.set.filter((u) => owned.has(u));
     save.loadout.cells = save.loadout.cells.map((c) => (c && owned.has(c) ? c : null));
     save.loadout.originOrder = save.loadout.originOrder.filter((u) =>
       save.loadout.cells.includes(u),

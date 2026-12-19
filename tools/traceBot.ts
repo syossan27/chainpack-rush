@@ -167,7 +167,7 @@ if (REGION) {
       kills.push(run.kills);
       secs.push(sec);
       gold.push(run.gold);
-      drops.push(run.drops);
+      drops.push(run.drops.length);
       if (run.reason === 'dead') dead++;
     }
     console.log(
