@@ -124,13 +124,15 @@ export function sellPrice(item: ItemInstance): number {
   return RARITY[item.rarity].sell;
 }
 
-/** 装備中（今の盤面・消耗品枠）のアイテム */
+/** 装備中（今の盤面・消耗品枠・なぞりのセット）のアイテム */
 export function equippedUids(save: SaveData): Set<string> {
   const s = new Set<string>();
   for (const c of save.loadout.cells) if (c) s.add(c);
   // The items stacked under the tops are placed too
   for (const st of save.loadout.under ?? []) for (const u of st) s.add(u);
   for (const c of save.loadout.consumables) s.add(c);
+  // The set of weapons that fall in the trace battle
+  for (const u of save.trace.set) s.add(u);
   return s;
 }
 
