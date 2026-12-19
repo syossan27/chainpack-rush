@@ -1,16 +1,14 @@
-// 拠点: 出撃、配置、倉庫（売却）、鍛冶屋（付け直し）、強化、カカシ、設定
+// 拠点: 出撃、倉庫（売却）、鍛冶屋、強化、設定
 import Phaser from 'phaser';
 import { itemBonus } from '../core/bonus';
-import { MONETIZE, PROGRESS, SIM, TIME_BONUS, UPGRADES, type UpgradeId } from '../config/balance';
+import { MONETIZE, SIM, TIME_BONUS, UPGRADES, type UpgradeId } from '../config/balance';
 import {
   buyUpgrade,
   canReorient,
   consumableSlots,
   equippedUids,
   heroStats,
-  totalStars,
   upgradeMaxLevel,
-  itemMap,
   adRemaining,
   recordAd,
   rerollCost,
@@ -31,9 +29,6 @@ import { Rng, randomSeed } from '../core/rng';
 import type { SaveData } from '../core/save';
 import type { Dir, ItemInstance, Rarity } from '../core/types';
 import { DIRS } from '../core/types';
-import { boardUids } from '../core/stack';
-import { getBoard } from '../data/boards';
-import { boardMark } from '../ui/boardText';
 import { RARITY_NAMES, getItemDef } from '../data/items';
 import { REGIONS, getRegion } from '../data/regions';
 import { UNIT_SPRITES, animKey, iconKey, stillOrigin } from '../data/sprites';
@@ -58,14 +53,7 @@ import {
 } from '../platform/monetization';
 import { TECHNIQUES } from '../data/techniques';
 import { HeroAura, auraTier } from '../ui/aura';
-import { otherBoardUse } from '../core/boardSave';
-import {
-  challengeStart,
-  checkRules,
-  currentChallenge,
-  firstChallenge,
-  rulesText,
-} from '../core/challenge';
+import { challengeStart, currentChallenge, firstChallenge, rulesText } from '../core/challenge';
 import { session } from '../platform/session';
 import { debugMenuAllowed, devAllCosmetics, devChallengeOpen } from '../platform/debug';
 import { LANG_NAMES, k, lang, num, t } from '../i18n';
@@ -110,7 +98,6 @@ import {
 
 /** ランキングの報酬は、起動してから1回だけ確かめる */
 let rewardsChecked = false;
-import { challengeLoadoutOf, rebuildChallengeLoadout } from '../core/challengeLoadout';
 import { ItemList } from '../ui/itemList';
 import { TAB_BAR_H, TOP_BAR_H, TabBar, TopBar, goTab, type TabId } from '../ui/kit/chrome';
 import type { IconName } from '../ui/kit/icons';
@@ -147,7 +134,6 @@ const DIR_ARROW: Record<Dir, string> = { up: '↑', right: '→', down: '↓', l
 
 const UPGRADE_ICON: Record<UpgradeId, IconName> = {
   maxHp: 'shield',
-  atb: 'clock',
   attack: 'swords',
   runTime: 'hourglass',
   consumableSlots: 'star',
@@ -179,30 +165,16 @@ const HELP_SECTIONS: { title: string; lines: string[] }[] = [
     title: k('基本'),
     lines: [
       k(
-        '盤面の起点（番号の石）から出口（矢印）をたどって、隣のマスの装備へ連鎖がつながります。勇者の足元のゲージ（攻撃間隔）がたまると起点が発火し、つながった装備が順番に攻撃します。起点は盤面に1つだけ。',
-      ),
-      k('1回のランは30秒。走っている間は時間が止まり、敵と戦っている間だけ減ります。'),
-      k(
-        '時間は、群れを1回の連鎖でまとめて倒す（一網打尽）と+1.5秒、ボスを倒すと+8秒、時の砂で+5秒のびます。上限はないので、倒し続けるほど長く戦えます。',
-      ),
-    ],
-  },
-  {
-    title: k('盤面と重ね'),
-    lines: [
-      k(
-        '・同じ装備は、同じマスに3つまで重ねられます（深い盤面は4つ）。重ねた装備は下から順に鳴り、上ほど強い（下から×1、×1.5、×2）。矢印の向きは一番上の装備で決まります。',
-      ),
-      k('・アーティファクトは重ねられませんが、1つで3回鳴ります（深い盤面は4回）。'),
-      k(
-        '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。',
-      ),
-      k('・敵を倒しても連鎖は途切れません。連鎖の数もそのまま、次の敵へ続きます。'),
-      k(
-        '・地域を抜けると、新しい盤面がもらえます。盤面ごとに形や得意なことがちがいます。並べ方とアクセサリーは盤面ごとに覚えていて、配置画面の上の ◀ ▶ で切り替えます。',
+        '・戦闘では、セットに入れた武器が盤面に落ちてきます。同じ武器を指でなぞってつなぎ、離すと発火します。となり同士なら、ななめにもつながります。',
       ),
       k(
-        '・ほかの盤面で使っている装備には、その盤面の名前の印が付きます。まとめて売る・一括売却・合成の材料には入りません。',
+        '・敵はこちらを待たずに、自分の間合いで攻撃してきます。発火の演出の間だけ、敵も残り時間も止まります。',
+      ),
+      k(
+        '・発火した駒は消えて、上から新しい駒が落ちてきます。落ちた先で同じ武器が4つ以上かたまると、勝手に発火します。',
+      ),
+      k(
+        '・セットは5枠。同じ種類は1つだけ入れられます。空いた枠は×の駒になって落ちてきます（となりで発火すると消えます）。',
       ),
     ],
   },
@@ -210,84 +182,31 @@ const HELP_SECTIONS: { title: string; lines: string[] }[] = [
     title: k('ダメージの決まり方'),
     lines: [
       k(
-        '攻撃力 × レアリティ × 重ね × 連鎖倍率 × コンボ × アクセサリー × 熟練 × 強化 × 追加効果 × 会心（±10%ゆれる）',
-      ),
-      k('・レアリティ：コモン×1、レア×1.5、エピック×2.5、レジェンド×4'),
-      k(
-        '・連鎖倍率：6連鎖目までは1連鎖ごとに×1.2。その先も上限なく伸び続ける（伸びは少しずつ小さく）。循環の環を通ると×4.0まで×1.2ずつ',
+        '・駒1つのダメージは、その武器の攻撃力（レアリティ・覚醒・上乗せ込み）。なぞった順に1つごとに×1.2ずつ強くなるので、長くつなぐほど大きくなります。',
       ),
       k(
-        '・コンボ：濡れ＋雷で感電×3、油＋炎で爆発×2（周りも巻き込む）、凍結＋打撃で粉砕×2.5。コンボでなくても、状態が付いた敵には×1.2',
+        '・発火した駒の矢印の先にある駒は強化されます（属性の武器は追加ダメージ、物理と打撃は威力、防具は盾）。強化された駒をなぞると、そのぶん上乗せされます。',
       ),
-      k('・強化：拠点の「攻撃倍率」'),
-      k('・会心：8%でダメージ×2（聖剣・会心の追加効果・幸運の硬貨で上がる）'),
-    ],
-  },
-  {
-    title: k('ダメージを伸ばすコツ'),
-    lines: [
+      k('・防具をなぞると盾になり、敵の攻撃を先に受け止めます。盾は最大HPの半分までためられます。'),
       k(
-        '・配置画面の「約」の数字を見ながら並べ替える。ルートの番号を選ぶと、そのルート1本の推定ダメージが出ます。',
-      ),
-      k('・同じ装備がそろったら重ねる。一番上（×2）には一番強いものを。'),
-      k(
-        '・コンボを作る。状態を付ける装備（水竜の瓶・雨雲の杖・油瓶・氷の剣・氷の杖）の後ろに、組む属性（雷・炎・打撃）をつなぐ。状態は5秒で消えます。',
+        '・状態異常は1回の発火で1回。敵に残った状態に合う属性で発火するとコンボ（感電・爆発・粉砕・浄化・封印）になり、大きなダメージが出ます。',
       ),
       k(
-        '・光と闇を交互につなぐと、コンボが続く。浄化（勇者のHP回復）と封印（敵の攻撃が少しのあいだ止まる）。風は毒の敵に毒を重ね、5重で毒爆。',
-      ),
-      k('・強い装備ほど後ろ（6連鎖目以降）に置く。前のほうは軽い装備や状態付与に。'),
-      k('・レアリティが一番効きます。奥の地域ほどレア以上が出やすい。'),
-      k(
-        '・装備には形があります。大きい形ほど一撃が重くなります（1回の連鎖で鳴るのは1回）。同じ装備は、同じ形どうしなら重ねられます。',
-      ),
-      k(
-        '・◆は呼応。前や次に鳴る装備が条件に合うと強くなります。配置画面では、条件が合った装備の数字に◆が付きます。',
+        '・群れを1回の発火でまとめて倒すと残り時間が+1.5秒、ボスを倒すと+8秒のびます。余ったダメージは、同じ群れの後ろの敵へ抜けます。',
       ),
     ],
   },
   {
-    title: k('熟練と必殺技'),
+    title: k('必殺技・レリック・スキル'),
     lines: [
       k(
-        '・装備が鳴るたびに、その属性の熟練がたまります。Lvが1上がるごとに、その属性の装備のダメージ+3%（Lv30まで）。',
+        '・決まった武器を、決まった順番で3回なぞると、3回目が必殺技（ダメージ×2.5）になります。出せる必殺技は「セット」の画面と図鑑で確かめられます。',
       ),
       k(
-        '連鎖のルートで、決まった装備が順に3つつながって通ると、3つ目の一撃が必殺技になります（ダメージ×2.5、勇者が大きく踏み込む）。配置画面では、そのマスに「必殺」と出ます。',
+        '・ボスを倒すたびに、レリックを3つから1つ選べます。レリックは「こうなぞると効く」という条件つきで、その出撃の間だけ続きます。',
       ),
       k(
-        '・必殺技は全部で{n}つ。はじめは使えず、並びがそろったときに「閃き」で覚えます。閃く確率は、技の属性の熟練Lv×15%。一度覚えた技はずっと使えて、拠点の「図鑑」に載ります。',
-      ),
-    ],
-  },
-  {
-    title: k('短い連鎖と長い連鎖'),
-    lines: [
-      k(
-        '・次の発火までの待ちは、直前の連鎖で動いた装備の数に比例します（防具も数えます）。短い連鎖は回転が速く、長い連鎖は一撃が大きい。',
-      ),
-      k(
-        '・連鎖中は無防備（被ダメージ×1.5）。ただし起点のあと、3マス動くまでは守りが残ります（防具のマスも数えます）。',
-      ),
-      k(
-        '・防具のマスは鳴った瞬間に防御値を足します。長い連鎖の途中に防具を通すと、無防備の間も耐えられます。',
-      ),
-    ],
-  },
-  {
-    title: k('アクセサリーとレリック'),
-    lines: [
-      k(
-        '・アクセサリーは、敵が落とす装備にまれについてきます（ボス・金ぴか・黄金ゴブリンは出やすい）。盤面のふちの枠に付けると、条件に合う連鎖で、連鎖全体のコンボ倍率が上がります（上限×20）。',
-      ),
-      k(
-        '・ボスを倒すたびに、レリックを3つから1つ選んで盤面のマスに置けます。そのマスの装備に効き、そのランの間だけ続きます。',
-      ),
-      k(
-        '・ランの途中で、まれに黄金ゴブリンが現れます。逃げられる前に倒すと、レア以上の装備を4つ落とします。',
-      ),
-      k(
-        '・挑戦では、熟練・アクセサリー・レリック・黄金ゴブリンはなし。みんな同じ条件で競います。∞では黄金ゴブリンは出ず、アクセサリーも落ちません。',
+        '・ボスを倒すたびにスキルポイントが1つ手に入ります。地域選択の「スキル」で、中心から外へ広がる網の節を覚えられます。つながった節だけ覚えられ、振り直しは無料です。',
       ),
     ],
   },
@@ -307,7 +226,7 @@ const HELP_SECTIONS: { title: string; lines: string[] }[] = [
     title: k('ご褒美とプレミアム'),
     lines: [
       k(
-        '・広告を見ると、ご褒美がもらえます：結果画面で「戦利品を2倍にする」（1日3回、同じ数だけ抽選し直してもう1セット）、鍛冶屋で「無料で再抽選」（1日3回）、力尽きたときに「再開」（1回のランで1回、HP全回復＋10秒）。',
+        '・広告を見ると、ご褒美がもらえます：結果画面で「戦利品を2倍にする」（1日3回、同じ数だけ抽選し直してもう1セット）、鍛冶屋で「無料で再抽選」（1日3回）。',
       ),
       k(
         '・プレミアム（{price}、買い切り）なら、広告を見なくても同じご褒美を受け取れます。設定から買えます。',
@@ -325,10 +244,10 @@ const HELP_SECTIONS: { title: string; lines: string[] }[] = [
         '・倉庫があふれると出撃できません。「一括売却」「まとめて売る」で整理しましょう。大事な装備は詳細カードでロックすると売れなくなります。',
       ),
       k(
-        '・鍛冶屋では出口の向きを付け直せます（数は変わりません）。レアリティが高いほど料金も上がります。',
+        '・鍛冶屋では矢印の向きを付け直せます（数は変わりません）。レアリティが高いほど料金も上がります。',
       ),
       k(
-        '・同じ装備・同じレアリティを3つ集めると、鍛冶屋の「合成」（倉庫の詳細カードからも）で1つ上のレアリティを狙えます。成功率はコモン→レア80%（20G）、レア→エピック50%（100G）、エピック→レジェンド25%（500G）。失敗すると、材料と同じレアリティのランダムな装備が1つ手に入ります。追加効果と出口の向きは新しく決まります。',
+        '・同じ装備・同じレアリティを3つ集めると、鍛冶屋の「合成」（倉庫の詳細カードからも）で1つ上のレアリティを狙えます。成功率はコモン→レア80%（20G）、レア→エピック50%（100G）、エピック→レジェンド25%（500G）。失敗すると、材料と同じレアリティのランダムな装備が1つ手に入ります。矢印の向きは新しく決まります。',
       ),
     ],
   },
@@ -523,7 +442,13 @@ export class BaseScene extends Phaser.Scene {
       .setScale(3)
       .setOrigin(heroOrigin.originX, heroOrigin.originY);
     // 置いている装備の強さで、勇者にオーラ
-    const aura = new HeroAura(this, W / 2, footY, auraTier(save.loadout, itemMap(save)), 170);
+    const aura = new HeroAura(
+      this,
+      W / 2,
+      footY,
+      auraTier(save.inventory.filter((i) => save.trace.set.includes(i.uid))),
+      170,
+    );
     // Accessories: back behind the hero, head in front
     const acc = addHeroAccessories(this, hero, save.look);
     this.root.add([glow, shadow, aura]);
@@ -580,10 +505,6 @@ export class BaseScene extends Phaser.Scene {
     this.tweens.add({ targets: glow, alpha: 0.15, yoyo: true, repeat: -1, duration: 1200 });
 
     // 左右の丸ボタン（イベントアイコン風）
-    const scare = this.add.image(0, 6, 'scarecrow').setScale(1.4);
-    this.root.add(
-      new RoundButton(this, 70, 340, 96, scare, t('カカシ'), () => this.scene.start('Dummy')),
-    );
     this.root.add(new RoundButton(this, 70, 480, 96, 'gear', t('設定'), () => this.go('settings')));
     this.root.add(new RoundButton(this, 70, 620, 96, 'book', t('ヘルプ'), () => this.go('help')));
     this.root.add(
@@ -658,7 +579,7 @@ export class BaseScene extends Phaser.Scene {
     this.root.add(ink(this, 70, py - 92, t('冒険の記録'), 26, '#7a3c10'));
     const rows: [string, string][] = [
       [t('出撃|stat'), t('{n}回', { n: st.runs })],
-      [t('最大連鎖'), t('{n}連鎖', { n: st.maxStep })],
+      [t('最大なぞり'), t('{n}個', { n: st.maxStep })],
       [t('最大ダメージ'), `${st.maxDamage}`],
       [t('開放した地域'), `${save.progress.unlocked.length}/${REGIONS.length}`],
     ];
@@ -732,20 +653,8 @@ export class BaseScene extends Phaser.Scene {
                 this.render();
                 this.showToast(`+${g}G`);
               };
-              // Gear on a board not chosen now: confirm that it leaves that board
-              const usedIn = otherBoardUse(save).get(it.uid);
-              if (usedIn && usedIn.length > 0)
-                confirmDialog(
-                  this,
-                  t('ほかの盤面で使っている装備'),
-                  t('{boards}で使っています。\n売ると、その盤面から外れます', {
-                    boards: usedIn.map((b) => t(getBoard(b).name)).join(t('・|sep')),
-                  }),
-                  t('売る'),
-                  sell,
-                );
               // 覚醒した装備・アーティファクトは誤って売らないよう確認する
-              else if (starsOf(it) > 0)
+              if (starsOf(it) > 0)
                 confirmDialog(
                   this,
                   t('覚醒した装備を売る'),
@@ -775,7 +684,6 @@ export class BaseScene extends Phaser.Scene {
     };
     // まとめて売る: 選ぶモードではタップで選択／解除し、最後にまとめて売る
     const pick = this.sellPick;
-    const boardUses = otherBoardUse(save);
     const stored = () => getSave().inventory.filter((i) => !eq.has(i.uid));
     const list = new ItemList(
       this,
@@ -787,11 +695,6 @@ export class BaseScene extends Phaser.Scene {
           if (it.locked) {
             sfx('error');
             this.showToast(t('ロック中の装備は売れません'), true);
-            return;
-          }
-          if (boardUses.has(it.uid)) {
-            sfx('error');
-            this.showToast(t('ほかの盤面で使っている装備です（詳細から売れます）'), true);
             return;
           }
           // Artifacts: one of each type stays (only an older save's extra copy can go)
@@ -811,7 +714,7 @@ export class BaseScene extends Phaser.Scene {
         },
         onLongPress: openDetail,
       },
-      (it) => (pick?.has(it.uid) ? t('売る') : boardMark(boardUses, it.uid)),
+      (it) => (pick?.has(it.uid) ? t('売る') : null),
     );
     list.setItems(stored());
     this.root.add(list);
@@ -938,8 +841,7 @@ export class BaseScene extends Phaser.Scene {
       const below = (max: Rarity) =>
         stored().filter((i) => {
           const d = getItemDef(i.defId);
-          if (d.kind === 'consumable' || d.artifact || i.locked || boardUses.has(i.uid))
-            return false;
+          if (d.kind === 'consumable' || d.artifact || i.locked) return false;
           if (this.keepAffixes && itemBonus(i) > 0) return false;
           // Awakened gear is sold only one by one, from its details
           if (starsOf(i) > 0) return false;
@@ -966,7 +868,7 @@ export class BaseScene extends Phaser.Scene {
         });
         // 消耗品（装備とは別枠。消耗品枠に入れているもの・ロック中は売らない）
         const consumables = stored().filter(
-          (i) => getItemDef(i.defId).kind === 'consumable' && !i.locked && !boardUses.has(i.uid),
+          (i) => getItemDef(i.defId).kind === 'consumable' && !i.locked,
         );
         const cGold = consumables.reduce((sum, i) => sum + sellPrice(i), 0);
         choices.push({
@@ -991,7 +893,7 @@ export class BaseScene extends Phaser.Scene {
           this,
           t('一括売却'),
           choices,
-          t('装備中・ロック中・ほかの盤面で使用中・アーティファクトは売りません'),
+          t('装備中・ロック中・アーティファクトは売りません'),
         );
       };
       this.root.add(
@@ -1016,7 +918,7 @@ export class BaseScene extends Phaser.Scene {
     runTutorial(this, 'storage', [
       {
         rect: { x: W / 2, y: (CONTENT_TOP + 84 + 900) / 2, w: W - 12, h: 900 - CONTENT_TOP - 74 },
-        text: t('ここは倉庫。盤面に置いていない\n装備と消耗品が入っているよ'),
+        text: t('ここは倉庫。セットに入れていない\n装備と消耗品が入っているよ'),
       },
       {
         rect: { x: W / 2, y: 1060, w: W - 16, h: 88 },
@@ -1067,7 +969,6 @@ export class BaseScene extends Phaser.Scene {
     }
     const save = getSave();
     const eq = equippedUids(save);
-    const boardUses = otherBoardUse(save);
     const list = new ItemList(
       this,
       CONTENT_TOP + 84,
@@ -1083,7 +984,7 @@ export class BaseScene extends Phaser.Scene {
         },
         onLongPress: (it) => showItemDetail(this, it),
       },
-      (it) => (eq.has(it.uid) ? t('装備中') : boardMark(boardUses, it.uid)),
+      (it) => (eq.has(it.uid) ? t('装備中') : null),
     );
     list.setItems(save.inventory.filter((i) => getItemDef(i.defId).kind !== 'consumable'));
     list.setSelected(this.selected);
@@ -1112,7 +1013,7 @@ export class BaseScene extends Phaser.Scene {
             this,
             W / 2,
             py + 312,
-            t('出口の数は変わらず、方向だけが変わります'),
+            t('矢印の数は変わらず、方向だけが変わります'),
             20,
             '#7a5a30',
           ).setOrigin(0.5),
@@ -1248,19 +1149,9 @@ export class BaseScene extends Phaser.Scene {
     const save = getSave();
     this.root.add(ribbon(this, W / 2, CONTENT_TOP + 40, t('強化')));
     const hs = heroStats(save);
-    const stars = totalStars(save);
     const now: Record<UpgradeId, string> = {
-      maxHp: t(stars > 0 ? '最大HP {hp}（★{stars}で+{bonus}込み）' : '最大HP {hp}', {
-        hp: hs.maxHp,
-        stars,
-        bonus: PROGRESS.starHp * stars,
-      }),
-      atb: t('攻撃間隔 {sec}秒', { sec: hs.atbTime.toFixed(2) }),
-      attack: t(stars > 0 ? '攻撃倍率 ×{mult}（★{stars}で+{bonus}%込み）' : '攻撃倍率 ×{mult}', {
-        mult: hs.attackMult.toFixed(2),
-        stars,
-        bonus: Math.round(PROGRESS.starAttack * 100 * stars),
-      }),
+      maxHp: t('最大HP {hp}', { hp: hs.maxHp }),
+      attack: t('攻撃倍率 ×{mult}', { mult: hs.attackMult.toFixed(2) }),
       runTime: Number.isFinite(TIME_BONUS.maxRunTime)
         ? t('出撃 {sec}秒（延長込みの上限 {max}秒）', {
             sec: hs.runTime,
@@ -1662,7 +1553,7 @@ export class BaseScene extends Phaser.Scene {
           {
             rect: tabRect(4),
             text: t(
-              '装備は「配置」で盤面に並べるよ。\n拾った装備もここで置ける。\n「配置」を押してね',
+              '戦闘で落ちてくる武器は「セット」で選ぶよ。\n拾った装備もここで入れられる。\n「セット」を押してね',
             ),
             onTap: () => goTab(this, 'loadout'),
           },
@@ -1694,7 +1585,7 @@ export class BaseScene extends Phaser.Scene {
         {
           rect: tabRect(1),
           text: t(
-            'ゴールドが貯まったね！\n「鍛冶屋」で、装備の出口の向きを\n変えられるよ。「鍛冶屋」を押してね',
+            'ゴールドが貯まったね！\n「鍛冶屋」で、装備の矢印の向きを\n変えられるよ。「鍛冶屋」を押してね',
           ),
           onTap: () => goTab(this, 'smith'),
         },
@@ -1725,14 +1616,9 @@ export class BaseScene extends Phaser.Scene {
     const save = getSave();
     if (save.inventory.some((i) => i.rerollCount > 0)) return null;
     const eq = equippedUids(save);
-    const uses = otherBoardUse(save);
     return (
       save.inventory.find(
-        (i) =>
-          !eq.has(i.uid) &&
-          !uses.has(i.uid) &&
-          canReorient(i) &&
-          rerollCost(i, 'reroll') <= save.gold,
+        (i) => !eq.has(i.uid) && canReorient(i) && rerollCost(i, 'reroll') <= save.gold,
       ) ?? null
     );
   }
@@ -1747,7 +1633,7 @@ export class BaseScene extends Phaser.Scene {
         {
           rect: { x: W / 2, y: CONTENT_TOP + 40, w: W - 20, h: 80 },
           text: t(
-            '鍛冶屋では、装備の出口の向きを変えたり、\n同じ装備を3つ集めて「合成」して\n上のレアリティを狙えるよ',
+            '鍛冶屋では、装備の矢印の向きを変えたり、\n同じ装備を3つ集めて「合成」して\n上のレアリティを狙えるよ',
           ),
         },
       ],
@@ -1760,7 +1646,7 @@ export class BaseScene extends Phaser.Scene {
         runTutorial(this, 'smithHow', [
           {
             rect: { x: W / 2, y: py + 210, w: W - 40, h: 96 },
-            text: t('「再抽選」は、出口の向きがランダムに。\n「指定」は、好きな向きを選べるよ'),
+            text: t('「再抽選」は、矢印の向きがランダムに。\n「指定」は、好きな向きを選べるよ'),
           },
         ]);
       return;
@@ -1845,8 +1731,7 @@ export class BaseScene extends Phaser.Scene {
   private renderSynth(): void {
     const save = getSave();
     const eq = equippedUids(save);
-    const boardUses = otherBoardUse(save);
-    const usable = (i: ItemInstance) => !eq.has(i.uid) && !i.locked && !boardUses.has(i.uid);
+    const usable = (i: ItemInstance) => !eq.has(i.uid) && !i.locked;
     const groupCount = (i: ItemInstance) =>
       save.inventory.filter((o) => o.defId === i.defId && o.rarity === i.rarity && usable(o))
         .length;
@@ -1869,7 +1754,7 @@ export class BaseScene extends Phaser.Scene {
         if (eq.has(it.uid)) return t('装備中');
         if (it.locked) return t('ロック');
         const n = groupCount(it);
-        return n >= 3 ? t('{n}つ', { n }) : boardMark(boardUses, it.uid);
+        return n >= 3 ? t('{n}つ', { n }) : null;
       },
     );
     list.setItems(candidates);
@@ -1954,7 +1839,7 @@ export class BaseScene extends Phaser.Scene {
           this,
           190,
           py + 128,
-          t('使える数: {n}つ（装備中・ロック中・ほかの盤面で使用中は除く）', { n: groupCount(it) }),
+          t('使える数: {n}つ（装備中・ロック中は除く）', { n: groupCount(it) }),
           18,
           '#7a5a30',
         ),
@@ -1978,7 +1863,7 @@ export class BaseScene extends Phaser.Scene {
             this,
             50,
             py + 214,
-            t('失敗すると{rarity}のランダムな装備が1つ（追加効果・向きは新しく）', {
+            t('失敗すると{rarity}のランダムな装備が1つ（矢印の向きは新しく）', {
               rarity: t(RARITY_NAMES[it.rarity]),
             }),
             18,
@@ -2647,7 +2532,7 @@ export class BaseScene extends Phaser.Scene {
       const lines = [
         t('2週間ごとに、地域と制限が入れ替わります。'),
         t('全員が同じ敵の並びに、自分の装備で挑み、合計ダメージを競います。'),
-        t('強化と★は使わず、勇者は最初の強さ。並べ方の腕が勝負です。'),
+        t('強化とスキルは使わず、勇者は最初の強さ。なぞり方の腕が勝負です。'),
         t('装備とゴールドは出ません。'),
       ];
       // Fixed 40px rows: shrink rather than wrap
@@ -2689,90 +2574,14 @@ export class BaseScene extends Phaser.Scene {
     );
     y += 110;
 
-    // 挑戦用の配置（ふだんの盤面とは別。いつも標準の盤面）
-    const lo = challengeLoadoutOf(save, def.rules);
-    const items = itemMap(save);
-    const onBoard = boardUids(lo);
-    const placed = onBoard.length;
-    const origins = onBoard.filter((u) => getItemDef(items.get(u)!.defId).kind === 'origin').length;
-    const loStatus = this.add
-      .text(
-        W - 40,
-        y + 4,
-        placed > 0
-          ? t('装備 {n}個・起点 {origins}個', { n: placed, origins })
-          : t('まだ組んでいません'),
-        textStyle(22, COLORS.textDim),
-      )
-      .setOrigin(1, 0);
-    // The heading ends before the right-aligned status
-    this.root.add(
-      fitText(
-        this.add.text(40, y, t('挑戦用の配置'), textStyle(26, COLORS.text)),
-        W - 80 - loStatus.width - 16,
-      ),
-    );
-    this.root.add(loStatus);
-    y += 48;
-    const bad = checkRules(lo, items, def.rules);
-    if (placed > 0 && bad.length === 0) {
-      this.root.add(
-        this.add
-          .text(W / 2, y + 10, t('この配置で挑戦できます'), textStyle(22, '#7ad67a'))
-          .setOrigin(0.5, 0),
-      );
-    } else if (placed > 0) {
-      bad
-        .slice(0, 3)
-        .forEach((b, i) =>
-          this.root.add(
-            fitText(
-              this.add
-                .text(W / 2, y + 10 + i * 30, b, textStyle(20, COLORS.textWarn))
-                .setOrigin(0.5, 0),
-              W - 40,
-            ),
-          ),
-        );
-    }
-    y += 110;
-    // ふだんの標準の盤面をもとに、制限に合わない装備を入れ替えて「出撃できる形」まで組む（最適にはしない）
-    const fromNormal = () => {
-      rebuildChallengeLoadout(save, def.rules);
-      persist();
-      this.showToast(t('ふだんの盤面から組みました。並べ方を詰めよう'));
-      this.render();
-    };
-    this.root.add(
-      new Button(
-        this,
-        W / 2,
-        y,
-        t('ふだんの盤面から組む'),
-        () => {
-          if (placed === 0) fromNormal();
-          else
-            confirmDialog(
-              this,
-              t('ふだんの盤面から組む'),
-              t(
-                '今の挑戦用の配置を、ふだんの標準の盤面をもとに組み直します。\n制限に合わない装備は、使える装備に入れ替えます。',
-              ),
-              t('組み直す'),
-              fromNormal,
-            );
-        },
-        { width: 440, height: 76, fontSize: 24, skin: 'green' },
-      ),
-    );
     this.root.add(
       fitText(
         this.add
           .text(
             W / 2,
-            y + 56,
-            t('出撃できる形まで組むだけ。並べ方を詰めるのはあなた次第'),
-            textStyle(18, COLORS.textDim),
+            y + 10,
+            t('セットは、制限に合う装備から自動で組まれます'),
+            textStyle(22, COLORS.textDim),
           )
           .setOrigin(0.5, 0),
         W - 40,
@@ -2780,21 +2589,10 @@ export class BaseScene extends Phaser.Scene {
     );
 
     const by = CONTENT_BOTTOM - 80;
-    const blocked = placed === 0 || bad.length > 0;
     this.root.add(
       new Button(
         this,
-        W / 2 - 150,
-        by,
-        t('配置する'),
-        () => this.scene.start('Loadout', { challenge: true }),
-        { width: 260, height: 96, fontSize: 28, skin: 'blue', icon: 'bag' },
-      ),
-    );
-    this.root.add(
-      new Button(
-        this,
-        W / 2 + 140,
+        W / 2,
         by,
         t('挑戦する'),
         () => {
@@ -2811,7 +2609,7 @@ export class BaseScene extends Phaser.Scene {
           width: 280,
           height: 96,
           fontSize: 30,
-          skin: blocked ? 'gray' : 'gold',
+          skin: 'gold',
           icon: 'swords',
         },
       ),
@@ -2873,7 +2671,7 @@ export class BaseScene extends Phaser.Scene {
   private renderTechs(): void {
     const save = getSave();
     this.addBookTabs();
-    const found = TECHNIQUES.filter((tech) => save.mastery.learned.includes(tech.id)).length;
+    const found = TECHNIQUES.filter((tech) => save.trace.techs.includes(tech.id)).length;
     this.root.add(
       this.add
         .text(
@@ -2890,7 +2688,7 @@ export class BaseScene extends Phaser.Scene {
     const lineW = W - 100;
     TECHNIQUES.forEach((tech, i) => {
       const y = top + i * (rowH + 10) + rowH / 2;
-      const known = save.mastery.learned.includes(tech.id);
+      const known = save.trace.techs.includes(tech.id);
       this.root.add(panel(this, W / 2, y, W - 40, rowH, known ? 'paper' : 'inset'));
       const color = TECH_CSS[tech.element] ?? '#5a3a20';
       if (known) {
@@ -2902,17 +2700,7 @@ export class BaseScene extends Phaser.Scene {
           ),
         );
         this.root.add(
-          fitText(
-            ink(
-              this,
-              50,
-              y + 22,
-              t('3つ目の一撃がダメージ×2.5、勇者が大きく踏み込む'),
-              18,
-              '#7a5a30',
-            ),
-            lineW,
-          ),
+          fitText(ink(this, 50, y + 22, t('3回目のなぞりがダメージ×2.5'), 18, '#7a5a30'), lineW),
         );
         // 並びのアイコン（それぞれの段の最初の装備）
         tech.seq.forEach((opts, step) => {

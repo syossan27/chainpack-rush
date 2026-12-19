@@ -14,7 +14,6 @@ export const DATA: Dict = {
   速い: 'Flink',
   金ぴか: 'Golden',
   最大HP: 'Max. HP',
-  攻撃間隔: 'Angriffstakt',
   攻撃倍率: 'Angriffsmultiplikator',
   出撃時間: 'Zeitlimit',
   消耗品枠: 'Item-Slots',
@@ -81,13 +80,9 @@ export const DATA: Dict = {
   歴戦の勇者: 'Kampferprobter Held',
   ランを50回終える: 'Beende 50 Expeditionen',
   つながる力: 'Kettenkraft',
-  '6連鎖を決める': 'Schaffe eine Kette aus 6 Gliedern',
   連鎖使い: 'Kettenkünstler',
-  '10連鎖を決める': 'Schaffe eine Kette aus 10 Gliedern',
   連鎖の達人: 'Kettenmeister',
-  '27連鎖を決める': 'Schaffe eine Kette aus 27 Gliedern',
   終わらない連鎖: 'Endlose Kette',
-  '30連鎖を決める': 'Schaffe eine Kette aus 30 Gliedern',
   重い一撃: 'Schwerer Schlag',
   '1回の攻撃で200ダメージ': '200 Schaden mit einem Treffer',
   会心の一撃: 'Volltreffer',
@@ -171,18 +166,6 @@ export const DATA: Dict = {
   黒騎士: 'Schwarzer Ritter',
   魔王: 'Dämonenkönig',
   カカシ: 'Übungspuppe',
-  '単体、特殊能力なし（どちらの構成でも可）':
-    'Kämpft allein, keine Spezialfähigkeit (jeder Aufbau klappt)',
-  '取り巻きゴブリンを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Hat immer 4 Goblin-Helfer dabei (mehrere kurze Ketten und Schwung-Angriffe helfen)',
-  '一撃120未満のダメージを無効（連鎖の後半や大技で崩す）':
-    'Ignoriert Treffer unter 120 Schaden (durchbrich das mit späten Kettengliedern oder starken Treffern)',
-  'スライムを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Hat immer 4 Schleime dabei (mehrere kurze Ketten und Schwung-Angriffe helfen)',
-  'コウモリを次々に5体まで呼ぶ（全体攻撃・薙ぎ払いが有利）':
-    'Ruft immer neue Fledermäuse, bis zu 5 (Angriffe auf alle und Schwung-Angriffe helfen)',
-  '毎秒HPが回復する（一気に削り切る長い連鎖が有利）':
-    'Heilt jede Sekunde HP (lange Ketten, die schnell den Rest erledigen, helfen)',
   'HPが半分を切ると攻撃が速く強くなる（盾で耐えるか、一気に倒す）':
     'Unter halben HP: schnellere, stärkere Angriffe (mit Schilden durchhalten oder schnell besiegen)',
   'HPが半分を切ると攻撃が速く強くなる。炎が効きにくく、氷が弱点':
@@ -487,6 +470,21 @@ export const DATA: Dict = {
   勝ちどき: 'Siegesruf',
   'ボスを倒したときにのびる時間 +{v}秒': 'Zeitgewinn pro Boss +{v}s',
   '{el}の武器のダメージ +{v}%': 'Schaden von {el}-Waffen +{v}%',
+  三つの武器: 'Drei Waffen',
+  'セットは3種類まで。残りは×になって落ちてくる城壁で、どこまで削れるか':
+    'Nur 3 Arten im Set, der Rest fällt als ×. Wie viel Schaden schaffst du am Burgwall?',
+  '6個なぞって発火する': 'Ziehe 6 Teile nach und löse sie aus',
+  '10個なぞって発火する': 'Ziehe 10 Teile nach und löse sie aus',
+  '15個なぞって発火する': 'Ziehe 15 Teile nach und löse sie aus',
+  '20個なぞって発火する': 'Ziehe 20 Teile nach und löse sie aus',
+  '単体、特殊能力なし': 'Kämpft allein, keine Spezialfähigkeit',
+  取り巻きゴブリンを常に4体呼ぶ: 'Hat immer 4 Goblin-Helfer dabei',
+  '一撃120未満のダメージを無効（長くなぞって崩す）':
+    'Ignoriert Treffer unter 120 Schaden (durchbrich das mit einer langen Spur)',
+  スライムを常に4体呼ぶ: 'Hat immer 4 Schleime dabei',
+  コウモリを次々に5体まで呼ぶ: 'Ruft immer neue Fledermäuse, bis zu 5',
+  '毎秒HPが回復する（長くなぞって一気に削る）':
+    'Heilt jede Sekunde HP (zieh lang nach und erledige ihn auf einen Schlag)',
   二度鳴りの鈴: 'Echoglocke',
   鈴: 'Gl',
   '2回攻撃する': 'Greift 2-mal an',
@@ -517,47 +515,8 @@ export const DATA: Dict = {
   守りの札: 'Schutzamulett',
   札: 'Am',
   'ここが鳴るたびに防御 +{v}': 'Verteidigung +{v}, jedes Mal wenn dies klingt',
-  標準の盤面: 'Standardbrett',
-  疾風の盤面: 'Sturmbrett',
-  小さな盤面: 'Kleines Brett',
-  結晶の盤面: 'Kristallbrett',
-  炎の盤面: 'Flammenbrett',
-  稲妻の盤面: 'Blitzbrett',
-  深い盤面: 'Tiefes Brett',
-  '次の連鎖までの待ち ×{v}': 'Wartezeit bis zur nächsten Kette ×{v}',
-  '氷と水の攻撃力 ×{v}': 'Eis- und Wasserangriff ×{v}',
-  '炎の攻撃力 ×{v}': 'Feuerangriff ×{v}',
-  '雷の攻撃力 ×{v}': 'Blitzangriff ×{v}',
-  '1マスに{v}つまで重ねられる': 'Bis zu {v} pro Feld',
   闇が効きにくい: 'Resistent gegen Schatten',
   雷が効きにくい: 'Resistent gegen Blitz',
-  そろいの指輪: 'Gleichklang-Ring',
-  揃: 'Gl',
-  '付けた行・列の攻撃装備が全部同じ属性なら、マスが撃つたびにコンボ +{v}':
-    'Haben alle Angriffsteile seiner Zeile/Spalte dasselbe Element: Kombo +{v} für jedes Feld, das auslöst',
-  連鎖の首飾り: 'Kombo-Kette',
-  鎖: 'Ko',
-  '付けた行・列で状態コンボが起きるたびにコンボ ×{v}（弱いコンボは小さめ）':
-    'Kombo ×{v} bei jeder Zustandskombo in seiner Zeile/Spalte (schwache Kombos weniger)',
-  技の腕輪: 'Spezial-Armreif',
-  技: 'Sp',
-  '付けた行・列で必殺技が出るたびにコンボ +{v}':
-    'Kombo +{v} bei jedem Spezialangriff in seiner Zeile/Spalte',
-  会心のピアス: 'Kritischer Ohrring',
-  心: 'Kr',
-  '付けた行・列の攻撃が会心になるたびにコンボ +{v}':
-    'Kombo +{v} bei jedem kritischen Treffer in seiner Zeile/Spalte',
-  とどめの髪飾り: 'Gnadenspange',
-  止: 'Gn',
-  '付けた行・列の攻撃で敵を倒すたびにコンボ ×{v}':
-    'Kombo ×{v} für jeden Gegner, den seine Zeile/Spalte besiegt',
-  重ねの護符: 'Stapelamulett',
-  重: 'St',
-  '付けた行・列のそろった重ねが撃つたびにコンボ +{v}':
-    'Kombo +{v}, wenn ein voller Stapel seiner Zeile/Spalte auslöst',
-  重ねない連鎖: 'Flache Kette',
-  '1マスに1つだけ。重ねずに、矢印の道筋で城壁に挑む':
-    'Ein Gegenstand pro Feld. Ohne Stapeln: Bezwinge den Burgwall nur mit dem Weg deiner Pfeile.',
   '盤面にある限り、連鎖中も無防備にならない。防御値+40。':
     'Solange es auf dem Brett ist, bist du in Ketten nie ungeschützt. +40 Verteidigung.',
 

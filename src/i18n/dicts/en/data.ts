@@ -14,7 +14,6 @@ export const DATA: Dict = {
   速い: 'Swift',
   金ぴか: 'Golden',
   最大HP: 'Max HP',
-  攻撃間隔: 'Attack Interval',
   攻撃倍率: 'Attack Multiplier',
   出撃時間: 'Run Time',
   消耗品枠: 'Consumable Slots',
@@ -81,13 +80,9 @@ export const DATA: Dict = {
   歴戦の勇者: 'Seasoned Hero',
   ランを50回終える: 'Finish 50 runs',
   つながる力: 'Linked Up',
-  '6連鎖を決める': 'Land a 6-link chain',
   連鎖使い: 'Chain Adept',
-  '10連鎖を決める': 'Land a 10-link chain',
   連鎖の達人: 'Chain Master',
-  '27連鎖を決める': 'Land a 27-link chain',
   終わらない連鎖: 'Never-Ending Chain',
-  '30連鎖を決める': 'Land a 30-link chain',
   重い一撃: 'Heavy Blow',
   '1回の攻撃で200ダメージ': 'Deal 200 damage in one hit',
   会心の一撃: 'Mighty Blow',
@@ -171,17 +166,6 @@ export const DATA: Dict = {
   黒騎士: 'Black Knight',
   魔王: 'Demon Lord',
   カカシ: 'Dummy',
-  '単体、特殊能力なし（どちらの構成でも可）': 'Fights alone, no special ability (any build works)',
-  '取り巻きゴブリンを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Always keeps 4 Goblin minions around (several short chains and Sweep attacks work well)',
-  '一撃120未満のダメージを無効（連鎖の後半や大技で崩す）':
-    'Ignores hits under 120 damage (break through with late chain links or big hits)',
-  'スライムを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Always keeps 4 Slimes around (several short chains and Sweep attacks work well)',
-  'コウモリを次々に5体まで呼ぶ（全体攻撃・薙ぎ払いが有利）':
-    'Keeps calling Bats, up to 5 (All and Sweep attacks work well)',
-  '毎秒HPが回復する（一気に削り切る長い連鎖が有利）':
-    'Recovers HP every second (long chains that finish it fast work well)',
   'HPが半分を切ると攻撃が速く強くなる（盾で耐えるか、一気に倒す）':
     'Below half HP, attacks faster and harder (hold out with shields, or take it down fast)',
   'HPが半分を切ると攻撃が速く強くなる。炎が効きにくく、氷が弱点':
@@ -476,6 +460,21 @@ export const DATA: Dict = {
   勝ちどき: 'War Cry',
   'ボスを倒したときにのびる時間 +{v}秒': 'Time gained per boss +{v}s',
   '{el}の武器のダメージ +{v}%': '{el} weapon damage +{v}%',
+  三つの武器: 'Three Weapons',
+  'セットは3種類まで。残りは×になって落ちてくる城壁で、どこまで削れるか':
+    'Only 3 kinds in your set; the rest fall as ×. How much damage can you deal at the Ramparts?',
+  '6個なぞって発火する': 'Trace 6 pieces and fire',
+  '10個なぞって発火する': 'Trace 10 pieces and fire',
+  '15個なぞって発火する': 'Trace 15 pieces and fire',
+  '20個なぞって発火する': 'Trace 20 pieces and fire',
+  '単体、特殊能力なし': 'Fights alone, no special ability',
+  取り巻きゴブリンを常に4体呼ぶ: 'Always keeps 4 Goblin minions around',
+  '一撃120未満のダメージを無効（長くなぞって崩す）':
+    'Ignores hits under 120 damage (break through with a long trace)',
+  スライムを常に4体呼ぶ: 'Always keeps 4 Slimes around',
+  コウモリを次々に5体まで呼ぶ: 'Keeps calling Bats, up to 5',
+  '毎秒HPが回復する（長くなぞって一気に削る）':
+    'Recovers HP every second (trace long to cut it down in one go)',
   二度鳴りの鈴: 'Echo Bell',
   鈴: 'Be',
   '2回攻撃する': 'Attacks twice',
@@ -506,47 +505,8 @@ export const DATA: Dict = {
   守りの札: 'Ward Charm',
   札: 'Wa',
   'ここが鳴るたびに防御 +{v}': 'Defense +{v} each time this rings',
-  標準の盤面: 'Standard Board',
-  疾風の盤面: 'Gale Board',
-  小さな盤面: 'Small Board',
-  結晶の盤面: 'Crystal Board',
-  炎の盤面: 'Flame Board',
-  稲妻の盤面: 'Lightning Board',
-  深い盤面: 'Deep Board',
-  '次の連鎖までの待ち ×{v}': 'Wait before the next chain ×{v}',
-  '氷と水の攻撃力 ×{v}': 'Ice and Water attack ×{v}',
-  '炎の攻撃力 ×{v}': 'Fire attack ×{v}',
-  '雷の攻撃力 ×{v}': 'Thunder attack ×{v}',
-  '1マスに{v}つまで重ねられる': 'Stack up to {v} per cell',
   闇が効きにくい: 'Resists Dark',
   雷が効きにくい: 'Resists Thunder',
-  そろいの指輪: 'Matching Ring',
-  揃: 'Ma',
-  '付けた行・列の攻撃装備が全部同じ属性なら、マスが撃つたびにコンボ +{v}':
-    'If all attack gear in its row/column shares one element: Combo +{v} each time a cell fires',
-  連鎖の首飾り: 'Combo Necklace',
-  鎖: 'Co',
-  '付けた行・列で状態コンボが起きるたびにコンボ ×{v}（弱いコンボは小さめ）':
-    'Combo ×{v} on every status combo in its row/column (less for weak combos)',
-  技の腕輪: 'Special Bangle',
-  技: 'Sp',
-  '付けた行・列で必殺技が出るたびにコンボ +{v}':
-    'Combo +{v} on every Special Move in its row/column',
-  会心のピアス: 'Critical Earring',
-  心: 'Cr',
-  '付けた行・列の攻撃が会心になるたびにコンボ +{v}':
-    'Combo +{v} on every critical hit in its row/column',
-  とどめの髪飾り: 'Finishing Pin',
-  止: 'Fn',
-  '付けた行・列の攻撃で敵を倒すたびにコンボ ×{v}':
-    'Combo ×{v} for every enemy beaten from its row/column',
-  重ねの護符: 'Stack Amulet',
-  重: 'St',
-  '付けた行・列のそろった重ねが撃つたびにコンボ +{v}':
-    'Combo +{v} each time a full stack in its row/column fires',
-  重ねない連鎖: 'Flat Chain',
-  '1マスに1つだけ。重ねずに、矢印の道筋で城壁に挑む':
-    'One item per cell. No stacking: take on the Ramparts with the path of your arrows alone.',
   '盤面にある限り、連鎖中も無防備にならない。防御値+40。':
     "While it's on your board, you're never unguarded during chains. +40 Defense.",
 

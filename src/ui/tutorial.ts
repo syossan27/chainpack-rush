@@ -1,7 +1,7 @@
 // 初めて遊ぶ人向けの案内（各画面で1回だけ）。説明したい場所だけ明るく残し、矢印と吹き出しで示す。
 // 画面のどこかをタップすると次へ。「スキップ」で以降の案内をすべて出さない。
 // If the last step has onTap, it is a "try it" step: it advances only when the highlighted area is
-// tapped and then does what that button does (guides home → region → demo run → result → loadout).
+// tapped and then does what that button does (guides home → region → battle → result).
 import Phaser from 'phaser';
 import { getSave, persist } from '../platform/store';
 import { sfx } from '../audio/sfx';
@@ -9,17 +9,9 @@ import { t } from '../i18n';
 import { COLORS, inkStyle, textStyle } from './theme';
 import { fitText, panel } from './kit/widgets';
 
-import { DEMO_KEY, SKIP_ALL, TUTORIAL_KEYS, type TutorialKey } from '../core/tutorialKeys';
+import { SKIP_ALL, TUTORIAL_KEYS, type TutorialKey } from '../core/tutorialKeys';
 
-export { DEMO_KEY, TUTORIAL_KEYS, type TutorialKey };
-
-export function demoPending(): boolean {
-  return !getSave().tutorialSeen.includes(DEMO_KEY);
-}
-
-export function markDemoDone(): void {
-  markSeen([DEMO_KEY]);
-}
+export { TUTORIAL_KEYS, type TutorialKey };
 
 export interface CoachStep {
   /** 明るく残す場所（中心と大きさ）。null なら画面全体を薄暗くするだけ */

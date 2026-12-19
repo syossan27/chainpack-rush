@@ -3,7 +3,7 @@ import { runTutorial } from '../ui/tutorial';
 import Phaser from 'phaser';
 import { endlessUnlocked, regionStars, sortieBlock } from '../core/economy';
 import { PROGRESS } from '../config/balance';
-import { sellOverflow } from './LoadoutScene';
+import { sellOverflow } from '../ui/sellOverflow';
 import { BOSS_TRAITS, getEnemyDef } from '../data/enemies';
 import { RARITY_NAMES } from '../data/items';
 import { ENDLESS, REGIONS, regionBosses, type RegionDef } from '../data/regions';
@@ -88,8 +88,7 @@ export class StageSelectScene extends Phaser.Scene {
       },
     );
     // Ordinary regions are fought by tracing; a set fills itself, so no origin is needed there
-    const blocked = sortieBlock(save);
-    const block = blocked === 'noOrigin' ? null : blocked;
+    const block = sortieBlock(save);
     // Shared by the button and the tutorial's action step
     const sortie = () => this.scene.start('Trace');
     const go = new Button(this, W - 112, H - 80, t('出撃！'), sortie, {

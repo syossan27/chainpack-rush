@@ -7,8 +7,7 @@ import {
 } from '../data/challenges';
 import { getItemDef, RARITY_NAMES, ELEMENT_NAMES } from '../data/items';
 import { t } from '../i18n';
-import { boardUids } from './stack';
-import type { ItemInstance, Loadout, Rarity } from './types';
+import type { ItemInstance, Rarity } from './types';
 
 /**
  * 最初の挑戦が始まる日時（リリースの2週間後に合わせて設定する）。null の間は「リリースから2週間後に開放」の予告だけ出す。
@@ -71,10 +70,10 @@ function seedOf(s: string): number {
 /** 制限のひとこと（画面に出す） */
 export function rulesText(r: ChallengeRules): string[] {
   const out = [
-    t('レアリティは{rarity}まで（起点は問わない）', { rarity: t(RARITY_NAMES[r.maxRarity] ?? '') }),
+    t('レアリティは{rarity}まで', { rarity: t(RARITY_NAMES[r.maxRarity] ?? '') }),
     t('アーティファクトは使えない'),
   ];
-  if (r.noStack) out.push(t('1マスに1つだけ（重ねない）'));
+  if (r.maxKinds) out.push(t('セットは{n}種類まで', { n: r.maxKinds }));
   if (r.elements)
     out.push(
       t('攻撃装備は {elements} だけ', {
@@ -82,17 +81,16 @@ export function rulesText(r: ChallengeRules): string[] {
       }),
     );
   if (r.bannedKinds?.includes('defense')) out.push(t('防具は使えない'));
-  out.push(t('強化と★は使わない（勇者は最初の強さ）'));
+  out.push(t('強化・スキル・レリックは使わない（勇者は最初の強さ）'));
   return out;
 }
 
-/** この装備を挑戦で置けるか。置けなければ理由（起点の数は見ない） */
+/** この装備を挑戦のセットに入れられるか。入れられなければ理由 */
 export function itemViolation(it: ItemInstance, r: ChallengeRules): string | null {
   const d = getItemDef(it.defId);
   const item = t(d.name);
   if (d.artifact) return t('アーティファクト（{item}）は使えない', { item });
-  // 起点は道筋を作るだけなので、レアリティは問わない
-  if (d.kind !== 'origin' && RANK[it.rarity] > RANK[r.maxRarity])
+  if (RANK[it.rarity] > RANK[r.maxRarity])
     return t('{rarity}より上の装備（{item}）がある', {
       rarity: t(RARITY_NAMES[r.maxRarity] ?? ''),
       item,
@@ -101,27 +99,4 @@ export function itemViolation(it: ItemInstance, r: ChallengeRules): string | nul
     return t('使えない属性の装備（{item}）がある', { item });
   if (r.bannedKinds?.includes(d.kind)) return t('使えない種類の装備（{item}）がある', { item });
   return null;
-}
-
-/**
- * 並べ方が制限に合っているか。合っていなければ、その理由（空なら出撃できる）。
- * Every item on the board counts, the ones stacked under the tops too
- */
-export function checkRules(
-  loadout: Loadout,
-  items: ReadonlyMap<string, ItemInstance>,
-  r: ChallengeRules,
-): string[] {
-  const out = new Set<string>();
-  let origins = 0;
-  for (const uid of boardUids(loadout)) {
-    const it = items.get(uid);
-    if (!it) continue;
-    const v = itemViolation(it, r);
-    if (v) out.add(v);
-    if (getItemDef(it.defId).kind === 'origin') origins++;
-  }
-  if (r.noStack && loadout.under?.some((u) => u.length > 0)) out.add(t('重ねた装備がある'));
-  if (origins === 0) out.add(t('起点がない'));
-  return [...out];
 }

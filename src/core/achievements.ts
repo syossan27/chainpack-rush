@@ -2,7 +2,7 @@
 import { ACHIEVEMENTS, type AchievementDef } from '../data/achievements';
 import { getItemDef } from '../data/items';
 import { TECHNIQUES } from '../data/techniques';
-import type { RunResult } from './combat';
+import type { RunResult } from './runResult';
 import type { SaveData } from './save';
 
 function met(a: AchievementDef, save: SaveData, run: RunResult | null): boolean {
@@ -20,8 +20,8 @@ function met(a: AchievementDef, save: SaveData, run: RunResult | null): boolean 
         ? (save.progress.best.demon_castle ?? 0) > 3
         : save.progress.unlocked.includes(c.region);
     case 'techs':
-      // Techniques learned (by a spark in a run)
-      return save.mastery.learned.length >= (c.n === 0 ? TECHNIQUES.length : c.n);
+      // Techniques fired at least once
+      return save.trace.techs.length >= (c.n === 0 ? TECHNIQUES.length : c.n);
     case 'own':
       return save.inventory.some((i) =>
         c.rarity === 'artifact'

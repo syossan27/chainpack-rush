@@ -21,12 +21,11 @@ export interface ItemListHandlers {
   onDragStart?: (it: ItemInstance, pointer: Phaser.Input.Pointer) => void;
 }
 
-export type KindFilter = ItemKind | 'all';
+export type KindFilter = Exclude<ItemKind, 'origin'> | 'all';
 export type RarityFilter = Rarity | 'all';
 
 const KIND_LABEL: Record<KindFilter, string> = {
   all: k('全部'),
-  origin: k('起点'),
   attack: k('攻撃'),
   defense: k('防御'),
   consumable: k('消耗品'),
@@ -127,7 +126,7 @@ export class ItemList extends Phaser.GameObjects.Container {
       });
       this.filterBar.add([bg, text]);
     };
-    const kinds: KindFilter[] = ['all', 'origin', 'attack', 'defense', 'consumable'];
+    const kinds: KindFilter[] = ['all', 'attack', 'defense', 'consumable'];
     const gap = 4;
     const cw = 92;
     kinds.forEach((kind, i) =>

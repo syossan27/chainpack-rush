@@ -14,7 +14,6 @@ export const DATA: Dict = {
   速い: 'Rapide',
   金ぴか: 'Doré',
   最大HP: 'HP max',
-  攻撃間隔: "Délai d'attaque",
   攻撃倍率: "Multiplicateur d'attaque",
   出撃時間: "Durée d'expédition",
   消耗品枠: 'Places de consommables',
@@ -81,13 +80,9 @@ export const DATA: Dict = {
   歴戦の勇者: 'Héros aguerri',
   ランを50回終える: 'Termine 50 expéditions',
   つながる力: 'La force du lien',
-  '6連鎖を決める': 'Réussis une chaîne de 6 maillons',
   連鎖使い: 'Adepte des chaînes',
-  '10連鎖を決める': 'Réussis une chaîne de 10 maillons',
   連鎖の達人: 'Maître des chaînes',
-  '27連鎖を決める': 'Réussis une chaîne de 27 maillons',
   終わらない連鎖: 'Chaîne sans fin',
-  '30連鎖を決める': 'Réussis une chaîne de 30 maillons',
   重い一撃: 'Coup lourd',
   '1回の攻撃で200ダメージ': 'Inflige 200 dégâts en un seul coup',
   会心の一撃: 'Coup magistral',
@@ -171,18 +166,6 @@ export const DATA: Dict = {
   黒騎士: 'Chevalier noir',
   魔王: 'Roi démon',
   カカシ: 'Mannequin',
-  '単体、特殊能力なし（どちらの構成でも可）':
-    'Combat seul, sans capacité spéciale (tout type de build convient)',
-  '取り巻きゴブリンを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Garde toujours 4 gobelins à ses côtés (plusieurs chaînes courtes et les attaques Balayage sont efficaces)',
-  '一撃120未満のダメージを無効（連鎖の後半や大技で崩す）':
-    'Ignore les coups de moins de 120 dégâts (perce sa garde avec les derniers maillons ou de gros coups)',
-  'スライムを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Garde toujours 4 slimes à ses côtés (plusieurs chaînes courtes et les attaques Balayage sont efficaces)',
-  'コウモリを次々に5体まで呼ぶ（全体攻撃・薙ぎ払いが有利）':
-    "Appelle sans cesse des chauves-souris, jusqu'à 5 (les attaques Tous et Balayage sont efficaces)",
-  '毎秒HPが回復する（一気に削り切る長い連鎖が有利）':
-    "Récupère des HP chaque seconde (les longues chaînes qui l'achèvent vite sont efficaces)",
   'HPが半分を切ると攻撃が速く強くなる（盾で耐えるか、一気に倒す）':
     'Sous la moitié de ses HP, attaque plus vite et plus fort (tiens bon avec des boucliers, ou abats-le vite)',
   'HPが半分を切ると攻撃が速く強くなる。炎が効きにくく、氷が弱点':
@@ -489,6 +472,21 @@ export const DATA: Dict = {
   勝ちどき: 'Cri de guerre',
   'ボスを倒したときにのびる時間 +{v}秒': 'Temps gagné par boss +{v}s',
   '{el}の武器のダメージ +{v}%': 'Dégâts des armes {el} +{v}%',
+  三つの武器: 'Trois armes',
+  'セットは3種類まで。残りは×になって落ちてくる城壁で、どこまで削れるか':
+    'Seulement 3 types dans le set ; le reste tombe en ×. Combien de dégâts feras-tu aux Remparts ?',
+  '6個なぞって発火する': 'Trace 6 pièces et déclenche-les',
+  '10個なぞって発火する': 'Trace 10 pièces et déclenche-les',
+  '15個なぞって発火する': 'Trace 15 pièces et déclenche-les',
+  '20個なぞって発火する': 'Trace 20 pièces et déclenche-les',
+  '単体、特殊能力なし': 'Combat seul, sans capacité spéciale',
+  取り巻きゴブリンを常に4体呼ぶ: 'Garde toujours 4 gobelins à ses côtés',
+  '一撃120未満のダメージを無効（長くなぞって崩す）':
+    'Ignore les coups de moins de 120 dégâts (perce sa garde avec un long tracé)',
+  スライムを常に4体呼ぶ: 'Garde toujours 4 slimes à ses côtés',
+  コウモリを次々に5体まで呼ぶ: "Appelle sans cesse des chauves-souris, jusqu'à 5",
+  '毎秒HPが回復する（長くなぞって一気に削る）':
+    "Récupère des HP chaque seconde (trace long pour l'achever d'un coup)",
   二度鳴りの鈴: "Cloche d'écho",
   鈴: 'Cl',
   '2回攻撃する': 'Attaque 2 fois',
@@ -519,47 +517,8 @@ export const DATA: Dict = {
   守りの札: 'Charme protecteur',
   札: 'Ch',
   'ここが鳴るたびに防御 +{v}': 'Défense +{v} à chaque fois que cette case sonne',
-  標準の盤面: 'Plateau standard',
-  疾風の盤面: 'Plateau de rafale',
-  小さな盤面: 'Petit plateau',
-  結晶の盤面: 'Plateau de cristal',
-  炎の盤面: 'Plateau des flammes',
-  稲妻の盤面: 'Plateau de foudre',
-  深い盤面: 'Plateau profond',
-  '次の連鎖までの待ち ×{v}': 'Attente avant la chaîne suivante ×{v}',
-  '氷と水の攻撃力 ×{v}': 'Attaque de Glace et d’Eau ×{v}',
-  '炎の攻撃力 ×{v}': 'Attaque de Feu ×{v}',
-  '雷の攻撃力 ×{v}': 'Attaque de Foudre ×{v}',
-  '1マスに{v}つまで重ねられる': 'Jusqu’à {v} par case',
   闇が効きにくい: 'Résiste aux Ténèbres',
   雷が効きにくい: 'Résiste à la Foudre',
-  そろいの指輪: "Anneau d'harmonie",
-  揃: 'Ha',
-  '付けた行・列の攻撃装備が全部同じ属性なら、マスが撃つたびにコンボ +{v}':
-    "Si tout l'équipement d'attaque de sa ligne/colonne partage un élément : Combo +{v} à chaque case qui se déclenche",
-  連鎖の首飾り: 'Collier de combo',
-  鎖: 'Co',
-  '付けた行・列で状態コンボが起きるたびにコンボ ×{v}（弱いコンボは小さめ）':
-    "Combo ×{v} à chaque combo d'état sur sa ligne/colonne (moins pour les combos faibles)",
-  技の腕輪: 'Bracelet spécial',
-  技: 'Sp',
-  '付けた行・列で必殺技が出るたびにコンボ +{v}':
-    'Combo +{v} à chaque coup spécial sur sa ligne/colonne',
-  会心のピアス: 'Boucle critique',
-  心: 'Cr',
-  '付けた行・列の攻撃が会心になるたびにコンボ +{v}':
-    'Combo +{v} à chaque coup critique sur sa ligne/colonne',
-  とどめの髪飾り: 'Barrette fatale',
-  止: 'Fa',
-  '付けた行・列の攻撃で敵を倒すたびにコンボ ×{v}':
-    'Combo ×{v} pour chaque ennemi vaincu depuis sa ligne/colonne',
-  重ねの護符: 'Amulette de pile',
-  重: 'Pi',
-  '付けた行・列のそろった重ねが撃つたびにコンボ +{v}':
-    "Combo +{v} chaque fois qu'une pile complète de sa ligne/colonne se déclenche",
-  重ねない連鎖: 'Chaîne à plat',
-  '1マスに1つだけ。重ねずに、矢印の道筋で城壁に挑む':
-    'Un objet par case. Sans empiler : affronte les Remparts avec le seul chemin de tes flèches.',
   '盤面にある限り、連鎖中も無防備にならない。防御値+40。':
     "Tant qu'elle est sur ton plateau, tu n'es jamais à découvert pendant les chaînes. +40 de Défense.",
 

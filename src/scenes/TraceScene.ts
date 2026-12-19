@@ -1,12 +1,11 @@
-// Trial 「なぞり」 (debug only): a falling board. Drag across neighbours of the same weapon and let go:
+// The battle scene: a falling board. Drag across neighbours of the same weapon and let go:
 // the path fires. The enemy attacks on its own clock, stopped only while a firing plays.
-// The save is read (to offer the player's gear for the set) and never changed (see src/core/trace.ts)
+// Loot, gold and skill points are banked into the save at each boss and when the run ends
 import Phaser from 'phaser';
 import { sfx, sfxChainStep } from '../audio/sfx';
-import type { RunResult } from '../core/combat';
-import { heroFrom, ownedArtifactIds } from '../core/economy';
+import type { RunResult } from '../core/runResult';
+import { consumableSlots, heroFrom, ownedArtifactIds, rememberConsumables } from '../core/economy';
 import { randomSeed } from '../core/rng';
-import { boardUids } from '../core/stack';
 import {
   TRACE,
   canExtend,
@@ -48,6 +47,7 @@ import {
 import { getTechnique } from '../data/techniques';
 import { t } from '../i18n';
 import { hapticLight, hapticMedium } from '../platform/haptics';
+import { runTutorial } from '../ui/tutorial';
 import { challengeOfPeriod } from '../core/challenge';
 import {
   allowedInChallenge,
@@ -122,13 +122,17 @@ function boostColor(b: Boost): number {
   return (b.element && ELEMENT_COLOR[b.element]) ?? POWER_COLOR;
 }
 
-/** The gear a set is picked from: one piece per kind, what is on the board first */
+/**
+ * The gear a set is picked from: one piece per kind, the strongest first. A kind already in the set
+ * shows the piece that is in it (a stronger copy picked up later does not take its place unseen)
+ */
 function candidates(): ItemInstance[] {
   const save = getSave();
-  const on = new Set(boardUids(save.loadout));
-  const onBoard = traceCandidates(save.inventory.filter((i) => on.has(i.uid)));
-  const kinds = new Set(onBoard.map((i) => i.defId));
-  return onBoard.concat(traceCandidates(save.inventory).filter((i) => !kinds.has(i.defId)));
+  const inSet = save.inventory.filter((i) => save.trace.set.includes(i.uid));
+  const kinds = new Set(inSet.map((i) => i.defId));
+  return traceCandidates(inSet).concat(
+    traceCandidates(save.inventory).filter((i) => !kinds.has(i.defId)),
+  );
 }
 
 /** What a relic pays for in this battle */
@@ -183,6 +187,8 @@ export class TraceScene extends Phaser.Scene {
   private itemRow!: Phaser.GameObjects.Container;
   private foeSig = '';
   private clockDebt = 0;
+  /** A beginner guide is on screen: the clock waits */
+  private guiding = false;
   private setRow!: Phaser.GameObjects.Container;
 
   constructor() {
@@ -203,8 +209,12 @@ export class TraceScene extends Phaser.Scene {
   private basis: HeroBasis | null = null;
   private owned: string[] = [];
 
-  init(data?: { open?: 'set' | 'skills' }): void {
+  /** Where the set and skill dialogs go back to */
+  private back: 'Base' | 'StageSelect' = 'StageSelect';
+
+  init(data?: { open?: 'set' | 'skills'; back?: 'Base' }): void {
     this.menu = data?.open ?? null;
+    this.back = data?.back ?? 'StageSelect';
   }
 
   create(): void {
@@ -281,7 +291,7 @@ export class TraceScene extends Phaser.Scene {
       this.ended = true;
       this.rebuild();
       if (this.menu === 'set') this.showPicker();
-      else this.showSkills(() => this.scene.start('StageSelect'));
+      else this.showSkills(() => this.scene.start(this.back));
     } else this.start();
   }
 
@@ -308,7 +318,7 @@ export class TraceScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
-    if (this.busy || this.picking || this.ended) return;
+    if (this.busy || this.picking || this.ended || this.guiding) return;
     // The clock runs in whole ticks, so that a run can be played again from its inputs
     this.clockDebt += Math.min(delta, 250) / 1000;
     const hits: EnemyHit[] = [];
@@ -367,8 +377,9 @@ export class TraceScene extends Phaser.Scene {
     const set = own
       .map((i) => ok.find((o) => o.defId === i.defId))
       .filter((i): i is ItemInstance => !!i);
-    for (const i of ok) if (set.length < TRACE.slots && !set.includes(i)) set.push(i);
-    return set;
+    const max = Math.min(TRACE.slots, rules.maxKinds ?? TRACE.slots);
+    for (const i of ok) if (set.length < max && !set.includes(i)) set.push(i);
+    return set.slice(0, max);
   }
 
   private start(): void {
@@ -381,7 +392,7 @@ export class TraceScene extends Phaser.Scene {
       this.seed = randomSeed();
       // The star rewards are gone: the skill web stands in for them
       hero = {
-        ...heroFrom(save.upgrades, 0),
+        ...heroFrom(save.upgrades),
         skills: skillFx(owned),
         ownedArtifacts: [...ownedArtifactIds(save)],
         firstRun: save.stats.runs === 0,
@@ -391,9 +402,7 @@ export class TraceScene extends Phaser.Scene {
       this.seed = this.challenge?.seed ?? randomSeed();
       const u = save.upgrades;
       this.basis =
-        this.mode === 'endless'
-          ? { maxHp: u.maxHp, atb: u.atb, attack: u.attack, runTime: u.runTime }
-          : null;
+        this.mode === 'endless' ? { maxHp: u.maxHp, attack: u.attack, runTime: u.runTime } : null;
       hero = rankedHero(this.mode, this.basis, owned);
     }
     this.cfg = { seed: this.seed, set, regionId: this.regionId, hero };
@@ -406,6 +415,33 @@ export class TraceScene extends Phaser.Scene {
     this.path = [];
     this.rebuild();
     if (this.s.offer) this.showRelics(true);
+    const boardRect = {
+      x: W / 2,
+      y: TOP + (TRACE.board.h * CELL) / 2,
+      w: TRACE.board.w * CELL + 20,
+      h: TRACE.board.h * CELL + 20,
+    };
+    runTutorial(
+      this,
+      'run',
+      [
+        {
+          rect: boardRect,
+          text: t(
+            '同じ武器を指でなぞって、離すと発火！\nとなり同士なら、ななめにもつながるよ。\n長くつなぐほど強い',
+          ),
+        },
+        {
+          rect: { x: W / 2, y: 150, w: W - 40, h: 104 },
+          text: t('敵はこちらを待たずに攻撃してくる。\n盾の武器をなぞると、盾で受けられるよ'),
+        },
+        {
+          rect: { x: W - 90, y: 56, w: 170, h: 60 },
+          text: t('残り時間。0になるか、HPがなくなると終わり。\n拾った装備は持ち帰れるよ'),
+        },
+      ],
+      { onStart: () => (this.guiding = true), onDone: () => (this.guiding = false) },
+    );
   }
 
   private showPicker(): void {
@@ -476,6 +512,52 @@ export class TraceScene extends Phaser.Scene {
     });
     root.add(marks);
     draw();
+    // The consumable slots: tap to put one in or take it out
+    const save = getSave();
+    const slotMax = consumableSlots(save);
+    const potions = save.inventory.filter((i) => getItemDef(i.defId).kind === 'consumable');
+    const slotText = this.add
+      .text(W / 2, H / 2 + 158, '', textStyle(22, COLORS.textDim))
+      .setOrigin(0.5);
+    const slotMarks = this.add.graphics();
+    const shown = potions.slice(0, 8);
+    const px = (i: number) => W / 2 + (i - (shown.length - 1) / 2) * 84;
+    const drawSlots = () => {
+      slotText.setText(
+        t('消耗品 {n} / {max}', { n: save.loadout.consumables.length, max: slotMax }),
+      );
+      slotMarks.clear();
+      shown.forEach((it, i) => {
+        if (!save.loadout.consumables.includes(it.uid)) return;
+        slotMarks.lineStyle(5, 0xffd84a, 1);
+        slotMarks.strokeRoundedRect(px(i) - 38, H / 2 + 222 - 38, 76, 76, 8);
+      });
+    };
+    shown.forEach((it, i) => {
+      const ic = new ItemIcon(this, px(i), H / 2 + 222, it, 70);
+      ic.setSize(80, 80).setInteractive();
+      ic.on('pointerup', () => {
+        const slots = save.loadout.consumables;
+        if (slots.includes(it.uid)) save.loadout.consumables = slots.filter((u) => u !== it.uid);
+        else if (slots.length < slotMax) slots.push(it.uid);
+        else return;
+        rememberConsumables(save);
+        persist();
+        hapticLight();
+        drawSlots();
+      });
+      root.add(ic);
+    });
+    root.add([slotText, slotMarks]);
+    drawSlots();
+    runTutorial(this, 'board', [
+      {
+        rect: null,
+        text: t(
+          'ここで「セット」を選ぶよ。\n選んだ武器が、戦闘で上から落ちてくる。\n空いた枠は×になるから、5つ選ぼう',
+        ),
+      },
+    ]);
     root.add(
       new Button(
         this,
@@ -484,7 +566,7 @@ export class TraceScene extends Phaser.Scene {
         t('決定'),
         () => {
           if (!tr.set.length) return;
-          this.scene.start('StageSelect');
+          this.scene.start(this.back === 'Base' ? 'Base' : 'StageSelect');
         },
         { width: 300, height: 84, skin: 'gold' },
       ),
@@ -1140,6 +1222,11 @@ export class TraceScene extends Phaser.Scene {
       const tech = w.tech ? getTechnique(w.tech) : undefined;
       if (tech) {
         this.banner(t(tech.name), hex(ELEMENT_COLOR[tech.element] ?? POWER_COLOR), 46);
+        const seen = getSave().trace.techs;
+        if (this.mode !== 'challenge' && !seen.includes(tech.id)) {
+          seen.push(tech.id);
+          persist();
+        }
         sfx('openLegend');
       } else if (w.kind === 'cascade') {
         this.banner(t('れんさ ×{n}', { n }), '#8ef0ff', 36);
@@ -1252,7 +1339,6 @@ export class TraceScene extends Phaser.Scene {
     const result: RunResult = {
       reason: r.reason ?? 'retreat',
       usedConsumables: [...usedItems.keys()],
-      progress: 0,
       reachedLoop: r.loop,
       drops: r.drops,
       stats: {
@@ -1265,13 +1351,13 @@ export class TraceScene extends Phaser.Scene {
         gold: r.gold,
         sweeps: r.sweeps,
       },
-      ticks: 0,
     };
     const season = this.mode === 'challenge' ? this.challenge!.period : endlessSeason(Date.now());
     session.lastResult = {
       regionId: this.regionId,
       result,
       seed: this.seed,
+      set: this.cfg?.set ?? [],
       ...(this.challenge ? { challenge: this.challenge } : {}),
       ...(this.mode !== 'normal' && this.cfg
         ? {

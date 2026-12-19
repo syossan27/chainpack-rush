@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MONETIZE, SIM } from '../../src/config/balance';
-import { BASE_HERO_STATS, Combat } from '../../src/core/combat';
-import { adRemaining, doubleLoot, itemMap, recordAd, rerollItem } from '../../src/core/economy';
+import { MONETIZE } from '../../src/config/balance';
+import { adRemaining, doubleLoot, recordAd, rerollItem } from '../../src/core/economy';
 import { Rng } from '../../src/core/rng';
 import { createInitialSave, deserializeSave, serializeSave } from '../../src/core/save';
 
@@ -63,52 +62,5 @@ describe('報酬つき広告の回数', () => {
     const many = doubleLoot(createInitialSave(), 60, 'cave', 2, new Rng(9));
     expect(new Set(many.map((i) => i.defId)).size).toBeGreaterThan(5);
     expect(new Set(many.map((i) => i.rarity)).size).toBeGreaterThan(1);
-  });
-});
-
-describe('再開', () => {
-  /** A run that dies quickly */
-  const dead = () => {
-    const s = createInitialSave();
-    const c = new Combat({
-      seed: 1,
-      regionId: 'grassland',
-      loadout: s.loadout,
-      items: itemMap(s),
-      hero: { ...BASE_HERO_STATS, maxHp: 5 },
-    });
-    while (!c.ended) c.step();
-    return c;
-  };
-
-  it('力尽きたら、HP全回復＋時間つきで再開できる', () => {
-    const c = dead();
-    expect(c.ended).toBe('dead');
-    const before = c.maxTicks;
-    expect(c.revive(MONETIZE.reviveSeconds)).toBe(true);
-    expect(c.ended).toBeNull();
-    expect(c.hp).toBe(c.maxHp);
-    expect(c.maxTicks).toBe(before + MONETIZE.reviveSeconds * SIM.ticksPerSecond);
-    expect(c.drainEvents().some((e) => e.type === 'revive')).toBe(true);
-  });
-
-  it('再開は1回だけ', () => {
-    const c = dead();
-    c.revive(MONETIZE.reviveSeconds);
-    while (!c.ended) c.step();
-    expect(c.revive(MONETIZE.reviveSeconds)).toBe(false);
-  });
-
-  it('時間切れや撤退では再開できない', () => {
-    const s = createInitialSave();
-    const c = new Combat({
-      seed: 1,
-      regionId: 'grassland',
-      loadout: s.loadout,
-      items: itemMap(s),
-      hero: BASE_HERO_STATS,
-    });
-    c.retreat();
-    expect(c.revive(10)).toBe(false);
   });
 });

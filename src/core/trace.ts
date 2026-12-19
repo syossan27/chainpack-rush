@@ -1,15 +1,16 @@
-// Trial 「なぞり」 (2026-12-19, debug only): a falling board instead of the placed one. The set of up
+// The battle (「なぞり」; the main game since 2026-12-19): a falling board. The set of up
 // to five weapons decides what falls; the player traces neighbours of the same weapon and the whole
 // path fires (longer: stronger). A fired piece's arrows leave a boost on the pieces they point at,
 // paid out when that piece fires later. New pieces that land into a big enough group fire by
-// themselves. The enemy attacks on its own clock. Pure: no Phaser; in memory only, never in the save.
+// themselves. The enemy attacks on its own clock. Pure: no Phaser, and it never touches the save
+// (the scene banks what a run earned).
 //
 // Relics (run only): every `relic.every` enemies beaten, the run stops and offers some. A relic
 // does not sit on a cell or a weapon; it pays for a way of tracing (see TRACE_RELICS).
 //
 // Region mode (newRegionTrace): the same board against a real region's enemies, in the main game's
-// own numbers: groups and a boss per loop (core/layout.ts), enemy HP and attack as core/combat.ts
-// scales them, the hero's HP, attack and run time from the save. Shown only: nothing is banked.
+// own numbers: groups and a boss per loop (core/layout.ts), enemy HP and attack scaled by the
+// region and the loop, the hero's HP, attack and run time from the save.
 // Provisional: a firing hits the front enemy and the rest of it carries on through the group; the
 // two front enemies and the back row attack; "one hit" for a damage threshold is a whole firing.
 // Statuses and combos work once per firing: a firing reads the enemy's statuses when it reaches it

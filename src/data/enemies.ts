@@ -471,12 +471,12 @@ export const ENEMY_DEFS: Record<string, EnemyDef> = {
 export const SCARECROW_ID = 'scarecrow';
 
 export const BOSS_TRAITS: Record<string, string> = {
-  big_slime: '単体、特殊能力なし（どちらの構成でも可）',
-  goblin_king: '取り巻きゴブリンを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）',
-  iron_knight: '一撃120未満のダメージを無効（連鎖の後半や大技で崩す）',
-  slime_mother: 'スライムを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）',
-  bat_queen: 'コウモリを次々に5体まで呼ぶ（全体攻撃・薙ぎ払いが有利）',
-  lich: '毎秒HPが回復する（一気に削り切る長い連鎖が有利）',
+  big_slime: '単体、特殊能力なし',
+  goblin_king: '取り巻きゴブリンを常に4体呼ぶ',
+  iron_knight: '一撃120未満のダメージを無効（長くなぞって崩す）',
+  slime_mother: 'スライムを常に4体呼ぶ',
+  bat_queen: 'コウモリを次々に5体まで呼ぶ',
+  lich: '毎秒HPが回復する（長くなぞって一気に削る）',
   golem: 'HPが半分を切ると攻撃が速く強くなる（盾で耐えるか、一気に倒す）',
   fire_dragon: 'HPが半分を切ると攻撃が速く強くなる。炎が効きにくく、氷が弱点',
   lava_giant: '溶岩スライムを呼ぶ。炎はほとんど効かず、氷と水が弱点',

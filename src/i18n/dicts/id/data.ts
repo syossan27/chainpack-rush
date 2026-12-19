@@ -14,7 +14,6 @@ export const DATA: Dict = {
   速い: 'Gesit',
   金ぴか: 'Keemasan',
   最大HP: 'HP Maks',
-  攻撃間隔: 'Jeda Serangan',
   攻撃倍率: 'Pengganda Serangan',
   出撃時間: 'Waktu Ekspedisi',
   消耗品枠: 'Slot Sekali Pakai',
@@ -81,13 +80,9 @@ export const DATA: Dict = {
   歴戦の勇者: 'Pahlawan Kawakan',
   ランを50回終える: 'Selesaikan 50 ekspedisi',
   つながる力: 'Saling Terhubung',
-  '6連鎖を決める': 'Sambung rantai sampai 6 mata rantai',
   連鎖使い: 'Pawang Rantai',
-  '10連鎖を決める': 'Sambung rantai sampai 10 mata rantai',
   連鎖の達人: 'Master Rantai',
-  '27連鎖を決める': 'Sambung rantai sampai 27 mata rantai',
   終わらない連鎖: 'Rantai Tanpa Akhir',
-  '30連鎖を決める': 'Sambung rantai sampai 30 mata rantai',
   重い一撃: 'Pukulan Berat',
   '1回の攻撃で200ダメージ': 'Beri 200 damage dalam sekali serang',
   会心の一撃: 'Pukulan Dahsyat',
@@ -172,18 +167,6 @@ export const DATA: Dict = {
   黒騎士: 'Ksatria Hitam',
   魔王: 'Raja Iblis',
   カカシ: 'Orang-orangan',
-  '単体、特殊能力なし（どちらの構成でも可）':
-    'Bertarung sendirian, tanpa kemampuan khusus (build apa pun bisa)',
-  '取り巻きゴブリンを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Selalu ditemani 4 Goblin pengawal (cocok untuk beberapa rantai pendek dan serangan Sapuan)',
-  '一撃120未満のダメージを無効（連鎖の後半や大技で崩す）':
-    'Kebal terhadap serangan di bawah 120 damage (tembus dengan mata rantai akhir atau serangan besar)',
-  'スライムを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Selalu ditemani 4 Slime (cocok untuk beberapa rantai pendek dan serangan Sapuan)',
-  'コウモリを次々に5体まで呼ぶ（全体攻撃・薙ぎ払いが有利）':
-    'Terus memanggil Kelelawar, maksimal 5 (cocok untuk serangan Semua dan Sapuan)',
-  '毎秒HPが回復する（一気に削り切る長い連鎖が有利）':
-    'Memulihkan HP tiap detik (cocok untuk rantai panjang yang cepat menghabisinya)',
   'HPが半分を切ると攻撃が速く強くなる（盾で耐えるか、一気に倒す）':
     'Saat HP di bawah separuh, serangannya makin cepat dan kuat (bertahan dengan perisai, atau kalahkan dengan cepat)',
   'HPが半分を切ると攻撃が速く強くなる。炎が効きにくく、氷が弱点':
@@ -487,6 +470,21 @@ export const DATA: Dict = {
   勝ちどき: 'Sorak Menang',
   'ボスを倒したときにのびる時間 +{v}秒': 'Tambahan waktu per bos +{v} dtk',
   '{el}の武器のダメージ +{v}%': 'Kerusakan senjata {el} +{v}%',
+  三つの武器: 'Tiga Senjata',
+  'セットは3種類まで。残りは×になって落ちてくる城壁で、どこまで削れるか':
+    'Set hanya 3 jenis; sisanya jatuh sebagai ×. Seberapa besar kerusakan yang bisa kamu berikan di Benteng?',
+  '6個なぞって発火する': 'Telusuri 6 keping lalu picu',
+  '10個なぞって発火する': 'Telusuri 10 keping lalu picu',
+  '15個なぞって発火する': 'Telusuri 15 keping lalu picu',
+  '20個なぞって発火する': 'Telusuri 20 keping lalu picu',
+  '単体、特殊能力なし': 'Bertarung sendirian, tanpa kemampuan khusus',
+  取り巻きゴブリンを常に4体呼ぶ: 'Selalu ditemani 4 Goblin pengawal',
+  '一撃120未満のダメージを無効（長くなぞって崩す）':
+    'Kebal terhadap serangan di bawah 120 damage (tembus dengan jejak panjang)',
+  スライムを常に4体呼ぶ: 'Selalu ditemani 4 Slime',
+  コウモリを次々に5体まで呼ぶ: 'Terus memanggil Kelelawar, maksimal 5',
+  '毎秒HPが回復する（長くなぞって一気に削る）':
+    'Memulihkan HP tiap detik (telusuri panjang untuk menghabisinya sekaligus)',
   二度鳴りの鈴: 'Lonceng Gema',
   鈴: 'Lo',
   '2回攻撃する': 'Menyerang 2 kali',
@@ -517,46 +515,8 @@ export const DATA: Dict = {
   守りの札: 'Jimat Pelindung',
   札: 'Ji',
   'ここが鳴るたびに防御 +{v}': 'Pertahanan +{v} setiap kali ini berbunyi',
-  標準の盤面: 'Papan Standar',
-  疾風の盤面: 'Papan Badai',
-  小さな盤面: 'Papan Kecil',
-  結晶の盤面: 'Papan Kristal',
-  炎の盤面: 'Papan Api',
-  稲妻の盤面: 'Papan Petir',
-  深い盤面: 'Papan Dalam',
-  '次の連鎖までの待ち ×{v}': 'Jeda ke rantai berikutnya ×{v}',
-  '氷と水の攻撃力 ×{v}': 'Serangan Es dan Air ×{v}',
-  '炎の攻撃力 ×{v}': 'Serangan Api ×{v}',
-  '雷の攻撃力 ×{v}': 'Serangan Petir ×{v}',
-  '1マスに{v}つまで重ねられる': 'Maks. {v} per petak',
   闇が効きにくい: 'Tahan Kegelapan',
   雷が効きにくい: 'Tahan Petir',
-  そろいの指輪: 'Cincin Selaras',
-  揃: 'Se',
-  '付けた行・列の攻撃装備が全部同じ属性なら、マスが撃つたびにコンボ +{v}':
-    'Jika semua perlengkapan serang di baris/kolomnya berelemen sama: Kombo +{v} tiap petak menyerang',
-  連鎖の首飾り: 'Kalung Kombo',
-  鎖: 'Ko',
-  '付けた行・列で状態コンボが起きるたびにコンボ ×{v}（弱いコンボは小さめ）':
-    'Kombo ×{v} tiap kombo status di baris/kolomnya (kombo lemah lebih kecil)',
-  技の腕輪: 'Gelang Jurus',
-  技: 'Ju',
-  '付けた行・列で必殺技が出るたびにコンボ +{v}': 'Kombo +{v} tiap Jurus Spesial di baris/kolomnya',
-  会心のピアス: 'Anting Kritikal',
-  心: 'Kr',
-  '付けた行・列の攻撃が会心になるたびにコンボ +{v}':
-    'Kombo +{v} tiap serangan kritikal di baris/kolomnya',
-  とどめの髪飾り: 'Jepit Penutup',
-  止: 'Pe',
-  '付けた行・列の攻撃で敵を倒すたびにコンボ ×{v}':
-    'Kombo ×{v} tiap musuh dikalahkan dari baris/kolomnya',
-  重ねの護符: 'Jimat Tumpuk',
-  重: 'Tu',
-  '付けた行・列のそろった重ねが撃つたびにコンボ +{v}':
-    'Kombo +{v} tiap tumpukan penuh di baris/kolomnya menyerang',
-  重ねない連鎖: 'Rantai Datar',
-  '1マスに1つだけ。重ねずに、矢印の道筋で城壁に挑む':
-    'Satu per petak. Tanpa tumpuk: taklukkan Benteng hanya dengan jalur panahmu.',
   '盤面にある限り、連鎖中も無防備にならない。防御値+40。':
     'Selama ada di papanmu, kamu tak pernah lengah saat rantai berjalan. Pertahanan +40.',
 

@@ -14,7 +14,6 @@ export const DATA: Dict = {
   速い: 'Veloz',
   金ぴか: 'Dorado',
   最大HP: 'HP máximo',
-  攻撃間隔: 'Intervalo de ataque',
   攻撃倍率: 'Multiplicador de ataque',
   出撃時間: 'Tiempo de expedición',
   消耗品枠: 'Espacios de consumibles',
@@ -81,13 +80,9 @@ export const DATA: Dict = {
   歴戦の勇者: 'Héroe Veterano',
   ランを50回終える: 'Termina 50 expediciones',
   つながる力: 'Poder Encadenado',
-  '6連鎖を決める': 'Logra una cadena de 6 eslabones',
   連鎖使い: 'As de las Cadenas',
-  '10連鎖を決める': 'Logra una cadena de 10 eslabones',
   連鎖の達人: 'Cadena Maestra',
-  '27連鎖を決める': 'Logra una cadena de 27 eslabones',
   終わらない連鎖: 'Cadena sin Fin',
-  '30連鎖を決める': 'Logra una cadena de 30 eslabones',
   重い一撃: 'Golpe Pesado',
   '1回の攻撃で200ダメージ': 'Haz 200 de daño en un solo golpe',
   会心の一撃: 'Golpe Certero',
@@ -172,18 +167,6 @@ export const DATA: Dict = {
   黒騎士: 'Caballero Negro',
   魔王: 'Rey Demonio',
   カカシ: 'Muñeco',
-  '単体、特殊能力なし（どちらの構成でも可）':
-    'Sin escolta ni habilidad especial (sirve cualquier estrategia)',
-  '取り巻きゴブリンを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Siempre tiene 4 Goblins de escolta (convienen varias cadenas cortas y ataques de Barrido)',
-  '一撃120未満のダメージを無効（連鎖の後半や大技で崩す）':
-    'Anula golpes de menos de 120 de daño (usa los últimos eslabones o golpes fuertes)',
-  'スライムを常に4体呼ぶ（短い連鎖の複数・薙ぎ払いが有利）':
-    'Siempre tiene 4 Slimes alrededor (convienen varias cadenas cortas y ataques de Barrido)',
-  'コウモリを次々に5体まで呼ぶ（全体攻撃・薙ぎ払いが有利）':
-    'Invoca Murciélagos sin parar, hasta 5 (convienen ataques a Todos y de Barrido)',
-  '毎秒HPが回復する（一気に削り切る長い連鎖が有利）':
-    'Recupera HP cada segundo (convienen cadenas largas que acaben rápido)',
   'HPが半分を切ると攻撃が速く強くなる（盾で耐えるか、一気に倒す）':
     'Con menos de la mitad de HP, ataca más rápido y más fuerte (aguanta con escudos o acaba rápido)',
   'HPが半分を切ると攻撃が速く強くなる。炎が効きにくく、氷が弱点':
@@ -487,6 +470,21 @@ export const DATA: Dict = {
   勝ちどき: 'Grito de guerra',
   'ボスを倒したときにのびる時間 +{v}秒': 'Tiempo ganado por jefe +{v}s',
   '{el}の武器のダメージ +{v}%': 'Daño de armas de {el} +{v}%',
+  三つの武器: 'Tres Armas',
+  'セットは3種類まで。残りは×になって落ちてくる城壁で、どこまで削れるか':
+    'Solo 3 tipos en el conjunto; el resto cae como ×. ¿Cuánto daño lograrás en la Muralla?',
+  '6個なぞって発火する': 'Traza 6 piezas y actívalas',
+  '10個なぞって発火する': 'Traza 10 piezas y actívalas',
+  '15個なぞって発火する': 'Traza 15 piezas y actívalas',
+  '20個なぞって発火する': 'Traza 20 piezas y actívalas',
+  '単体、特殊能力なし': 'Sin escolta ni habilidad especial',
+  取り巻きゴブリンを常に4体呼ぶ: 'Siempre tiene 4 Goblins de escolta',
+  '一撃120未満のダメージを無効（長くなぞって崩す）':
+    'Anula golpes de menos de 120 de daño (rómpelo con un trazo largo)',
+  スライムを常に4体呼ぶ: 'Siempre tiene 4 Slimes alrededor',
+  コウモリを次々に5体まで呼ぶ: 'Invoca Murciélagos sin parar, hasta 5',
+  '毎秒HPが回復する（長くなぞって一気に削る）':
+    'Recupera HP cada segundo (traza largo para acabar con él de golpe)',
   二度鳴りの鈴: 'Campana del Eco',
   鈴: 'Ca',
   '2回攻撃する': 'Ataca 2 veces',
@@ -517,47 +515,8 @@ export const DATA: Dict = {
   守りの札: 'Amuleto Protector',
   札: 'Am',
   'ここが鳴るたびに防御 +{v}': 'Defensa +{v} cada vez que suena',
-  標準の盤面: 'Tablero estándar',
-  疾風の盤面: 'Tablero del vendaval',
-  小さな盤面: 'Tablero pequeño',
-  結晶の盤面: 'Tablero de cristal',
-  炎の盤面: 'Tablero de llamas',
-  稲妻の盤面: 'Tablero del relámpago',
-  深い盤面: 'Tablero profundo',
-  '次の連鎖までの待ち ×{v}': 'Espera hasta la siguiente cadena ×{v}',
-  '氷と水の攻撃力 ×{v}': 'Ataque de Hielo y Agua ×{v}',
-  '炎の攻撃力 ×{v}': 'Ataque de Fuego ×{v}',
-  '雷の攻撃力 ×{v}': 'Ataque de Rayo ×{v}',
-  '1マスに{v}つまで重ねられる': 'Hasta {v} por casilla',
   闇が効きにくい: 'Resisten la Oscuridad',
   雷が効きにくい: 'Resisten el Rayo',
-  そろいの指輪: 'Anillo de Armonía',
-  揃: 'Ar',
-  '付けた行・列の攻撃装備が全部同じ属性なら、マスが撃つたびにコンボ +{v}':
-    'Si todo el equipo de ataque de su fila/columna comparte elemento: Combo +{v} por cada casilla que se activa',
-  連鎖の首飾り: 'Collar de Combo',
-  鎖: 'Co',
-  '付けた行・列で状態コンボが起きるたびにコンボ ×{v}（弱いコンボは小さめ）':
-    'Combo ×{v} con cada combo de estado en su fila/columna (menos con combos débiles)',
-  技の腕輪: 'Brazalete Especial',
-  技: 'Es',
-  '付けた行・列で必殺技が出るたびにコンボ +{v}':
-    'Combo +{v} con cada Golpe Especial en su fila/columna',
-  会心のピアス: 'Pendiente Crítico',
-  心: 'Cr',
-  '付けた行・列の攻撃が会心になるたびにコンボ +{v}':
-    'Combo +{v} con cada golpe crítico en su fila/columna',
-  とどめの髪飾り: 'Horquilla Final',
-  止: 'Fi',
-  '付けた行・列の攻撃で敵を倒すたびにコンボ ×{v}':
-    'Combo ×{v} por cada enemigo derrotado desde su fila/columna',
-  重ねの護符: 'Amuleto de Pila',
-  重: 'Pi',
-  '付けた行・列のそろった重ねが撃つたびにコンボ +{v}':
-    'Combo +{v} cada vez que una pila completa de su fila/columna se activa',
-  重ねない連鎖: 'Cadena plana',
-  '1マスに1つだけ。重ねずに、矢印の道筋で城壁に挑む':
-    'Un objeto por casilla. Sin apilar: desafía la Muralla solo con el camino de tus flechas.',
   '盤面にある限り、連鎖中も無防備にならない。防御値+40。':
     'Mientras esté en tu tablero, nunca eres vulnerable durante las cadenas. Defensa +40.',
 

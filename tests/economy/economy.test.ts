@@ -3,7 +3,6 @@ import {
   acceptLoot,
   autoSellDrops,
   buyUpgrade,
-  heroStats,
   recordRun,
   rerollCost,
   rerollItem,
@@ -19,12 +18,9 @@ import {
   upgradeCost,
 } from '../../src/core/economy';
 import { createInitialSave, deserializeSave, serializeSave } from '../../src/core/save';
-import { clearLoadout, placeItem, cycleOriginOrder, removeItem } from '../../src/core/loadout';
-import { itemMap } from '../../src/core/economy';
 import { Rng } from '../../src/core/rng';
 import {
   ECONOMY,
-  HERO,
   LOOT,
   PROGRESS,
   RARITY,
@@ -34,8 +30,7 @@ import {
 } from '../../src/config/balance';
 import type { ItemInstance } from '../../src/core/types';
 import { getItemDef } from '../../src/data/items';
-import type { RunResult } from '../../src/core/combat';
-import { build } from '../helpers';
+import type { RunResult } from '../../src/core/runResult';
 
 /** An Rng whose first next() is `first` (later draws come from the seed) */
 class FirstDraw extends Rng {
@@ -73,12 +68,16 @@ describe('economy', () => {
     expect(s.gold).toBe(before + expected);
   });
 
-  it('売ったアイテムは盤面と消耗品枠から外れる', () => {
+  it('売ったアイテムはセットと消耗品枠から外れる', () => {
     const s = createInitialSave();
     const swords = s.inventory.filter((i) => i.defId === 'sword').map((i) => i.uid);
+    const axe = s.inventory.find((i) => i.defId === 'axe')!.uid;
     const potion = s.inventory.find((i) => i.defId === 'potion')!.uid;
+    s.trace.set = [...swords, axe];
+    expect(s.loadout.consumables).toContain(potion);
     sellItems(s, [...swords, potion]);
-    expect(s.loadout.cells.filter((c) => c && swords.includes(c))).toHaveLength(0);
+    // Only what was sold leaves the set
+    expect(s.trace.set).toEqual([axe]);
     expect(s.loadout.consumables).not.toContain(potion);
   });
 
@@ -175,13 +174,6 @@ describe('economy', () => {
     expect(after).toBeLessThan(before);
   });
 
-  it('攻撃間隔を上限まで買うと、最短の攻撃間隔になる', () => {
-    const s = createInitialSave();
-    s.gold = 1e9;
-    while (buyUpgrade(s, 'atb'));
-    expect(heroStats(s).atbTime).toBeCloseTo(HERO.minAtbTime);
-  });
-
   it('倉庫の強化は1段ごとに容量が増え、上限の段で止まる', () => {
     const s = createInitialSave();
     s.gold = 1e9;
@@ -236,23 +228,14 @@ describe('economy', () => {
     expect(sortieBlock(s)).toBeNull();
     expect(overflowSellPlan(s).uids).toEqual([]);
   });
-
-  it('起点がなければ出撃できない', () => {
-    const s = createInitialSave();
-    const items = itemMap(s);
-    for (const u of s.loadout.originOrder.slice()) s.loadout = removeItem(s.loadout, items, u);
-    expect(sortieBlock(s)).toBe('noOrigin');
-  });
 });
 
 describe('ランの記録', () => {
   const run = (over: Partial<RunResult['stats']> = {}, reachedLoop = 1): RunResult => ({
     reason: 'timeout',
     usedConsumables: [],
-    progress: reachedLoop,
     reachedLoop,
     drops: [],
-    ticks: 0,
     stats: {
       fires: 10,
       maxStep: 5,
@@ -305,54 +288,6 @@ describe('ランの記録', () => {
     const far = cleared();
     expect(recordRun(s, 'endless', far).unlocked).toBeNull();
     expect(s.endless).toEqual({ bestLoop: far.reachedLoop, bestDamage: far.stats.totalDamage });
-  });
-});
-
-describe('loadout', () => {
-  const setup = () =>
-    build(5, 4, [
-      { uid: 'o1', defId: 'origin_stone', x: 0, y: 0, exits: ['right'] },
-      { uid: 'sw', defId: 'sword', x: 1, y: 0, exits: ['right'] },
-      { uid: 'o2', defId: 'origin_stone', x: 0, y: 1, exits: ['right'] },
-    ]);
-
-  it('起点を選ぶと、発火順の先頭になる', () => {
-    const { loadout } = setup();
-    const [o1, o2] = loadout.originOrder;
-    expect(cycleOriginOrder(loadout, o2!).originOrder).toEqual([o2, o1]);
-  });
-
-  it('空いたマスに置くと、元のマスは空になる', () => {
-    const { loadout, items } = setup();
-    const sword = loadout.cells[1]!;
-    const l = placeItem(loadout, items, sword, 3);
-    expect(l.cells[1]).toBeNull();
-    expect(l.cells[3]).toBe(sword);
-  });
-
-  it('ふさがったマスに置くと、入れ替わる', () => {
-    const { loadout, items } = setup();
-    const sword = loadout.cells[1]!;
-    const o1 = loadout.cells[0]!;
-    let l = placeItem(loadout, items, sword, 3);
-    l = placeItem(l, items, o1, 3);
-    expect(l.cells[3]).toBe(o1);
-    expect(l.cells[0]).toBe(sword);
-  });
-
-  it('全部外す: マス・重ねた分・発火順・消耗品枠が空になり、盤面とアイテムは残る', () => {
-    const s = createInitialSave();
-    const n = s.inventory.length;
-    const size = s.loadout.cells.length;
-    const board = s.loadout.board;
-    s.loadout = clearLoadout(s.loadout);
-    expect(s.loadout.cells.every((c) => c === null)).toBe(true);
-    expect(s.loadout.under!.every((u) => u.length === 0)).toBe(true);
-    expect(s.loadout.cells).toHaveLength(size);
-    expect(s.loadout.board).toBe(board);
-    expect(s.loadout.originOrder).toEqual([]);
-    expect(s.loadout.consumables).toEqual([]);
-    expect(s.inventory).toHaveLength(n);
   });
 });
 
@@ -559,8 +494,12 @@ describe('合成', () => {
   it('装備中のものは合成できない', () => {
     const s = createInitialSave();
     s.gold = 1e6;
-    const equipped = s.loadout.cells.find((c) => c)!;
-    expect(synthPlan(s, equipped).reason).not.toBeNull();
+    for (const u of ['a', 'b', 'c']) add(s, u);
+    expect(synthPlan(s, 'a').reason).toBeNull();
+    // In the set of the trace battle: neither the gear itself nor as one of the other two
+    s.trace.set = ['a'];
+    expect(synthPlan(s, 'a').reason).not.toBeNull();
+    expect(synthPlan(s, 'b').uids).not.toContain('a');
   });
 });
 

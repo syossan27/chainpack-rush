@@ -4,19 +4,14 @@ import type { Dict } from '../types';
 
 export const UI: Dict = {
   // src/core/challenge.ts
-  'レアリティは{rarity}まで（起点は問わない）': 'Rareza máx.: {rarity} (Orígenes: cualquiera)',
   アーティファクトは使えない: 'Sin Artefactos',
   '攻撃装備は {elements} だけ': 'Equipo de ataque: solo {elements}',
   '・|sep': ', ',
   防具は使えない: 'Sin armadura',
-  '強化と★は使わない（勇者は最初の強さ）':
-    'Sin mejoras ni bonos de ★ (héroe con su fuerza inicial)',
   'アーティファクト（{item}）は使えない': 'Artefactos no permitidos ({item})',
   '{rarity}より上の装備（{item}）がある': 'Equipo por encima de {rarity} ({item})',
   '使えない属性の装備（{item}）がある': 'Equipo con un elemento no permitido ({item})',
   '使えない種類の装備（{item}）がある': 'Equipo de un tipo no permitido ({item})',
-  起点がない: 'Sin Origen',
-
   // src/core/cosmetics.ts
   蒼のマント: 'Capa Azul',
   白銀の鎧: 'Armadura Plateada',
@@ -65,49 +60,14 @@ export const UI: Dict = {
   '挑戦「{name}」でスコア {score}！': '¡Puntuación de {score} en el Desafío "{name}"!',
   'エンドレスで{loop}周目に到達！': '¡Vuelta {loop} alcanzada en Infinito!',
   '{region}で{loop}周目に到達！': '¡Vuelta {loop} alcanzada en {region}!',
-  '最大{step}連鎖・最大ダメージ {damage}': 'Cadena máx. {step} · Daño máx. {damage}',
-
   // src/platform/monetization.ts
   '広告（テスト表示）': 'Anuncio (prueba)',
   本番ではここに動画広告が流れます: 'Aquí se verá un anuncio en video en el juego real',
 
   // src/scenes/BaseScene.ts
   基本: 'Lo básico',
-  '1回のランは30秒。走っている間は時間が止まり、敵と戦っている間だけ減ります。':
-    'Una expedición dura 30 segundos. El tiempo se detiene mientras el héroe camina y solo corre durante los combates.',
-  '時間は、群れを1回の連鎖でまとめて倒す（一網打尽）と+1.5秒、ボスを倒すと+8秒、時の砂で+5秒のびます。上限はないので、倒し続けるほど長く戦えます。':
-    'Acabar con un grupo entero con una sola cadena (un KO total) suma 1.5 s, derrotar a un jefe suma 8 s y la Arena del Tiempo suma 5 s. No hay límite: cuantos más enemigos derrotes, más tiempo pelearás.',
   ダメージの決まり方: 'Cómo se calcula el daño',
-  '・レアリティ：コモン×1、レア×1.5、エピック×2.5、レジェンド×4':
-    '• Rareza: Común ×1, Raro ×1.5, Épico ×2.5, Legendario ×4',
-  '・連鎖倍率：6連鎖目までは1連鎖ごとに×1.2。その先も上限なく伸び続ける（伸びは少しずつ小さく）。循環の環を通ると×4.0まで×1.2ずつ':
-    '• Multiplicador de cadena: ×1.2 por eslabón hasta el 6.º; después sigue creciendo sin límite (un poco menos cada vez). Por el Anillo Uróboros crece ×1.2 por eslabón hasta ×4.0',
-  '・コンボ：濡れ＋雷で感電×3、油＋炎で爆発×2（周りも巻き込む）、凍結＋打撃で粉砕×2.5。コンボでなくても、状態が付いた敵には×1.2':
-    '• Combos: Mojado + Rayo = Descarga ×3, Aceite + Fuego = Explosión ×2 (también alcanza a los enemigos cercanos), Congelado + Contundente = Destrozo ×2.5. Aunque no haya combo, los enemigos con estado reciben ×1.2',
-  '・強化：拠点の「攻撃倍率」': '• Mejoras: "Multiplicador de ataque" en la Base',
-  '・会心：8%でダメージ×2（聖剣・会心の追加効果・幸運の硬貨で上がる）':
-    '• Crítico: 8% de probabilidad de daño ×2 (aumenta con la Espada Sagrada, la bonificación Crítico y la Moneda de la Suerte)',
-  ダメージを伸ばすコツ: 'Consejos para hacer más daño',
-  '・配置画面の「約」の数字を見ながら並べ替える。ルートの番号を選ぶと、そのルート1本の推定ダメージが出ます。':
-    '• Reorganiza mirando los números "~" de la pantalla "Equipar". Elige el número de una ruta para ver el daño estimado solo de esa ruta.',
-  '・コンボを作る。状態を付ける装備（水竜の瓶・雨雲の杖・油瓶・氷の剣・氷の杖）の後ろに、組む属性（雷・炎・打撃）をつなぐ。状態は5秒で消えます。':
-    '• Haz combos. Conecta el elemento que combina (Rayo, Fuego, Contundente) después de un objeto de estado (Frasco del Dragón de Agua, Bastón de Lluvia, Frasco de Aceite, Espada de Hielo, Bastón de Hielo). Los estados desaparecen a los 5 segundos.',
-  '・光と闇を交互につなぐと、コンボが続く。浄化（勇者のHP回復）と封印（敵の攻撃が少しのあいだ止まる）。風は毒の敵に毒を重ね、5重で毒爆。':
-    '• Alterna Luz y Oscuridad para mantener los combos: Purificación (cura al héroe) y Sello (detiene los ataques enemigos por un momento). El Viento acumula Veneno en los enemigos envenenados; con 5 capas, Estallido tóxico.',
-  '・強い装備ほど後ろ（6連鎖目以降）に置く。前のほうは軽い装備や状態付与に。':
-    '• Pon tu mejor equipo al final de la cadena (del eslabón 6 en adelante). Usa los primeros eslabones para equipo ligero y objetos de estado.',
-  '・レアリティが一番効きます。奥の地域ほどレア以上が出やすい。':
-    '• La rareza es lo que más importa. En las regiones más profundas cae más a menudo equipo Raro o mejor.',
   必殺技: 'Golpes Especiales',
-  '連鎖のルートで、決まった装備が順に3つつながって通ると、3つ目の一撃が必殺技になります（ダメージ×2.5、勇者が大きく踏み込む）。配置画面では、そのマスに「必殺」と出ます。':
-    'Cuando una cadena pasa en orden por 3 objetos concretos, el 3.er golpe se convierte en un Golpe Especial (daño ×2.5 y el héroe se lanza al ataque). En la pantalla "Equipar", esa casilla muestra "Especial".',
-  短い連鎖と長い連鎖: 'Cadenas cortas y largas',
-  '・次の発火までの待ちは、直前の連鎖で動いた装備の数に比例します（防具も数えます）。短い連鎖は回転が速く、長い連鎖は一撃が大きい。':
-    '• La espera hasta la siguiente activación crece con el número de objetos que se activaron en la última cadena (las armaduras también cuentan). Las cadenas cortas van rápido; las largas pegan fuerte.',
-  '・連鎖中は無防備（被ダメージ×1.5）。ただし起点のあと、3マス動くまでは守りが残ります（防具のマスも数えます）。':
-    '• Durante una cadena eres vulnerable (recibes daño ×1.5), pero mantienes la guardia hasta que la cadena recorre 3 casillas después del origen (las casillas de armadura también cuentan).',
-  '・防具のマスは鳴った瞬間に防御値を足します。長い連鎖の途中に防具を通すと、無防備の間も耐えられます。':
-    '• Las casillas de armadura suman Defensa en el instante en que suenan. Haz pasar una cadena larga por armaduras para aguantar mientras eres vulnerable.',
   地域と敵: 'Regiones y enemigos',
   '・草原 → 洞窟 → 城壁の順に敵が一気に強くなり、そのぶんレアな装備が出やすくなります。3周目のボスを倒すと次の地域が開きます。':
     '• Los enemigos se vuelven mucho más duros de Pradera → Cueva → Muralla, pero también cae equipo más raro. Derrota al jefe de la vuelta 3 para desbloquear la siguiente región.',
@@ -116,8 +76,6 @@ export const UI: Dict = {
   '・アーティファクトはごくまれに出る特別な装備です。':
     '• Los Artefactos son equipo especial que cae muy rara vez.',
   ご褒美とプレミアム: 'Recompensas y Premium',
-  '・広告を見ると、ご褒美がもらえます：結果画面で「戦利品を2倍にする」（1日3回、同じ数だけ抽選し直してもう1セット）、鍛冶屋で「無料で再抽選」（1日3回）、力尽きたときに「再開」（1回のランで1回、HP全回復＋10秒）。':
-    '• Mira un anuncio para obtener una recompensa: "Doble botín" en la pantalla de resultados (3 veces al día; sortea otro lote del mismo tamaño), "Tirada gratis" en la Herrería (3 veces al día) y "Revivir" cuando caes (una vez por expedición; HP completo + 10 s).',
   '・プレミアム（{price}、買い切り）なら、広告を見なくても同じご褒美を受け取れます。設定から買えます。':
     '• Con Premium ({price}, pago único) recibes las mismas recompensas sin ver anuncios. Cómpralo en "Ajustes".',
   '倉庫・鍛冶屋・合成': 'Almacén, Herrería y Fusión',
@@ -127,10 +85,6 @@ export const UI: Dict = {
     '• Con "Venta automática" en el Almacén, el botín de la rareza elegida o menor se vende solo después de cada expedición.',
   '・倉庫があふれると出撃できません。「一括売却」「まとめて売る」で整理しましょう。大事な装備は詳細カードでロックすると売れなくなります。':
     '• No puedes salir de expedición si el Almacén está lleno. Haz espacio con "Venta masiva" o "Elegir y vender". Bloquea el equipo importante en su ficha de detalles para que no se pueda vender.',
-  '・鍛冶屋では出口の向きを付け直せます（数は変わりません）。レアリティが高いほど料金も上がります。':
-    '• En la Herrería puedes reforjar la dirección de las salidas (el número no cambia). Cuanto mayor la rareza, más cuesta.',
-  '・同じ装備・同じレアリティを3つ集めると、鍛冶屋の「合成」（倉庫の詳細カードからも）で1つ上のレアリティを狙えます。成功率はコモン→レア80%（20G）、レア→エピック50%（100G）、エピック→レジェンド25%（500G）。失敗すると、材料と同じレアリティのランダムな装備が1つ手に入ります。追加効果と出口の向きは新しく決まります。':
-    '• Junta 3 del mismo objeto con la misma rareza y usa "Fusionar" en la Herrería (o en su ficha de detalles del Almacén) para intentar subir de rareza. Probabilidad de éxito: Común→Raro 80% (20G), Raro→Épico 50% (100G), Épico→Legendario 25% (500G). Si falla, recibes 1 objeto aleatorio de la misma rareza. Las bonificaciones y la dirección de las salidas se sortean de nuevo.',
   設定: 'Ajustes',
   ヘルプ: 'Ayuda',
   ランキング: 'Clasificación',
@@ -144,8 +98,6 @@ export const UI: Dict = {
   冒険の記録: 'Diario de aventuras',
   '出撃|stat': 'Expediciones',
   '{n}回': '{n}',
-  最大連鎖: 'Cadena máx.',
-  '{n}連鎖': '{n}',
   最大ダメージ: 'Daño máx.',
   開放した地域: 'Regiones abiertas',
   '{region} {n}周': '{region} vuelta {n}',
@@ -182,7 +134,6 @@ export const UI: Dict = {
   この装備は向きを付け直せません: 'Este objeto no se puede reforjar',
   装備中: 'Equipado',
   付け直す装備を選んでください: 'Elige un objeto para reforjar',
-  '出口の数は変わらず、方向だけが変わります': 'El número de salidas no cambia; solo su dirección',
   '付け直し {n}回（毎回 料金×1.5）': 'Reforjado ×{n} (precio ×1.5 cada vez)',
   '再抽選 {gold}G': 'Nueva tirada {gold}G',
   ゴールドが足りません: 'No tienes suficiente oro',
@@ -192,11 +143,7 @@ export const UI: Dict = {
   '指定 {gold}G': 'A medida {gold}G',
   '方向を{n}つ選んでください': 'Elige las direcciones de salida ({n})',
   強化: 'Mejorar',
-  '最大HP {hp}（★{stars}で+{bonus}込み）': 'HP máximo {hp} (incl. +{bonus} por ★{stars})',
   '最大HP {hp}': 'HP máximo {hp}',
-  '攻撃間隔 {sec}秒': 'Intervalo de ataque {sec} s',
-  '攻撃倍率 ×{mult}（★{stars}で+{bonus}%込み）':
-    'Multiplicador de ataque ×{mult} (incl. +{bonus}% por ★{stars})',
   '攻撃倍率 ×{mult}': 'Multiplicador de ataque ×{mult}',
   '出撃 {sec}秒（延長込みの上限 {max}秒）':
     'Tiempo de expedición {sec} s (máx. {max} s con extensiones)',
@@ -222,13 +169,6 @@ export const UI: Dict = {
   振動: 'Vibración',
   '画面揺れ・光': 'Sacudidas y destellos',
   消耗品ボタンの位置: 'Lado de los botones de objetos',
-  '重ね（下から順に鳴る）': 'Pila (se activa de abajo arriba)',
-  '一番上 ×{m}（矢印はこの装備）': 'Arriba ×{m} (sus flechas siguen)',
-  '×{m}': '×{m}',
-  同じ装備だけ重ねられます: 'Solo se apila el mismo equipo',
-  'アーティファクトは重ねられません（1つで{n}回鳴ります）':
-    'Los artefactos no se apilan (uno suena {n} veces)',
-  '1マスに重ねられるのは{n}つまで': 'Hasta {n} por casilla',
   デバッグ機能: 'Modo de depuración',
   着せ替えの見た目をすべて試せます: 'Puedes probarte todos los aspectos del Vestuario',
   言語: 'Idioma',
@@ -244,8 +184,6 @@ export const UI: Dict = {
     'Vende parte del botín después de cada expedición. Nunca vende consumibles ni Artefactos.',
   'ようこそ！\n勇者が自動で進んで、敵と戦うゲームだよ。\nまずは「出撃」を押してみよう！':
     '¡Te damos la bienvenida!\nTu héroe avanza y pelea contra los enemigos por su cuenta. Para empezar, toca "¡Vamos!".',
-  '鍛冶屋では、装備の出口の向きを変えたり、\n同じ装備を3つ集めて「合成」して\n上のレアリティを狙えるよ':
-    'En la Herrería puedes cambiar la dirección de las salidas de un objeto, o usar "Fusionar" con 3 objetos iguales para intentar subir de rareza.',
   '合成 {gold}G': 'Fusionar {gold}G',
   '合成 {have}/3': 'Fusionar {have}/3',
   '{item}（{rarity}）を3つ使って、{target}の{to}を狙います（{gold}G）。\n成功率は{rate}%。失敗すると{rarity}のランダムな装備が1つ手に入ります':
@@ -263,8 +201,6 @@ export const UI: Dict = {
   '{rarity} ×3 → {target}の{to} ×1': '{rarity} ×3 → {target} ({to}) ×1',
   '{rarity} ×3 → {to} ×1': '{rarity} ×3 → {to} ×1',
   '成功率 {rate}%': 'Éxito: {rate}%',
-  '失敗すると{rarity}のランダムな装備が1つ（追加効果・向きは新しく）':
-    'Si falla: 1 objeto {rarity} aleatorio (con nuevas bonificaciones y salidas)',
   '合成する {gold}G': 'Fusionar {gold}G',
   合成できません: 'No se puede fusionar',
   '合成中…': 'Fusionando…',
@@ -315,24 +251,15 @@ export const UI: Dict = {
   '2週間ごとに、地域と制限が入れ替わります。': 'Cada 2 semanas cambian la región y las reglas.',
   '全員が同じ敵の並びに、自分の装備で挑み、合計ダメージを競います。':
     'Todos enfrentan a los mismos enemigos con su propio equipo y compiten por el daño total.',
-  '強化と★は使わず、勇者は最初の強さ。並べ方の腕が勝負です。':
-    'Sin mejoras ni bonos de ★: el héroe tiene su fuerza inicial. Todo depende de cómo organices tu mochila.',
   '装備とゴールドは出ません。': 'No caen equipo ni oro.',
   '残り {days}日{hours}時間': 'Quedan {days} d {hours} h',
   '自己ベスト {score}': 'Récord: {score}',
   まだ挑戦していません: 'Aún sin intentos',
-  '装備 {n}個・起点 {origins}個': 'Equipo: {n} · Orígenes: {origins}',
-  まだ組んでいません: 'Aún sin armar',
-  組み直す: 'Rearmar',
-  '出撃できる形まで組むだけ。並べ方を詰めるのはあなた次第':
-    'Solo arma algo con lo que puedas salir. Afinar la disposición depende de ti.',
   挑戦する: '¡Empezar!',
   '達成 {done} / {total}': 'Completados {done} / {total}',
   達成: 'Logrado',
   '見つけた必殺技 {found} / {total}': 'Golpes Especiales descubiertos {found} / {total}',
   '発動：{hint}': 'Orden: {hint}',
-  '3つ目の一撃がダメージ×2.5、勇者が大きく踏み込む':
-    'El 3.er golpe hace daño ×2.5 y el héroe se lanza al ataque',
   '？？？': '???',
   'ヒント：{teaser}': 'Pista: {teaser}',
   'プレミアム：広告なしでご褒美を受け取れます': 'Premium: recibe recompensas sin anuncios',
@@ -344,59 +271,14 @@ export const UI: Dict = {
   購入する: 'Comprar',
 
   // src/scenes/DummyScene.ts
-  カカシで試し撃ち: 'Práctica con el Muñeco',
-  '「発火」で次の起点を撃つ': 'Toca "¡Activar!" para disparar el siguiente Origen',
-  発火: '¡Activar!',
-  配置: 'Equipar',
-  '起点{origin} 発火中…': 'Origen {origin} activándose…',
-  '総ダメージ {n}': 'Daño total {n}',
-  '持続（無防備） {sec}秒': 'Duración (vulnerable) {sec} s',
-  '防御値 +{n}': 'Defensa +{n}',
-  'コンボ {list}': 'Combos {list}',
-
   // src/scenes/LoadoutScene.ts
-  '↶ 戻す': '↶ Deshacer',
-  全部外す: 'Quitar todo',
-  使えない: 'No permitido',
-  挑戦へ: 'Al Desafío',
-  '「約」の数字が大きいほど強い並べ方。\nいろいろ試してみよう！':
-    'Cuanto mayor el número "~", más fuerte la disposición. ¡Prueba distintas ideas!',
-  '「約」の数字は敵1体に撃ったときの推定ダメージ（コンボ・会心込み）':
-    'Los números "~" son el daño estimado contra un enemigo (con combos y críticos)',
-  '起点が0個です。出撃できません': 'No hay ningún Origen. No puedes salir.',
-  '倉庫があふれています（タップで売却）': 'El Almacén está lleno (toca para vender)',
   全部: 'Todo',
-  線を消す: 'Ocultar líneas',
-  線なし: 'Sin líneas',
-  番号を選ぶと表示に戻す: 'Elige un número para volver a ver las líneas',
-  起点を置いてください: 'Coloca un Origen',
-  '合計 約{n}': 'Total ~{n}',
-  '約{n}・{step}連鎖・{tech}': '~{n} · Cadena {step} · {tech}',
-  '必殺技|fallback': 'Golpe Especial',
-  '約{n}・{step}連鎖・コンボ{combo}': '~{n} · Cadena {step} · Combos {combo}',
-  '約{n}・{step}連鎖': '~{n} · Cadena {step}',
   閉じる: 'Cerrar',
-  '挑戦「{name}」用': 'Desafío: {name}',
-  制限に合わせる: 'Ajustar a reglas',
-  もう制限に合っています: 'Ya cumple las reglas',
-  '制限に合わせました。並べ方を詰めよう': 'Ajustado a las reglas. ¡Ahora afina la disposición!',
-  '合う装備が足りず、空いたマスがあります':
-    'No hay suficiente equipo permitido, así que quedan casillas vacías',
-  '消耗品|slots': 'Consumibles',
-  '自動|refill': 'Auto',
-  ひとつ前の並べ方に戻しました: 'Se deshizo el último cambio',
-  置きたいマスをタップ: 'Toca una casilla para colocarlo',
-  外す: 'Quitar',
-  発火順を前へ: 'Activar antes',
-  枠に入れる: 'Añadir',
-  枠がいっぱい: 'Espacios llenos',
-  置く: 'Colocar',
   あふれた分を売る: 'Vender exceso',
   '安いものから{n}個を売って倉庫に収めます\n（+{gold}G）':
     'Vende los objetos más baratos (×{n}) para que quepan en el Almacén.\n(+{gold}G)',
 
   // src/scenes/ResultScene.ts
-  '体験おわり！': '¡Fin de la demo!',
   '力尽きた…': 'Sin fuerzas…',
   '撤退！': '¡Retirada!',
   '時間切れ！': '¡Se acabó el tiempo!',
@@ -414,13 +296,10 @@ export const UI: Dict = {
   '自己ベスト！': '¡Nuevo récord!',
   '★×{n}獲得！': '¡Obtienes ★×{n}!',
   '★獲得！': '¡Obtienes ★!',
-  '★ボーナス: 攻撃+{atk}%・最大HP+{hp}': 'Bono de ★: Ataque +{atk}% · HP máximo +{hp}',
   '新しい地域「{region}」が開放された！': '¡Nueva región desbloqueada: {region}!',
   '戦利品 {n}': 'Botín: {n}',
   '自動売却 {n}個 +{gold}G': 'Venta automática ×{n} +{gold}G',
   '消耗品を{n}個 補充': 'Consumibles repuestos ×{n}',
-  '借りた伝説の装備は、お返ししたよ\n（体験なので戦利品はなし）':
-    'El equipo legendario prestado ya fue devuelto.\n(Era una demo, así que no hay botín.)',
   '挑戦「{name}」': 'Desafío "{name}"',
   'スコア（合計ダメージ） {score}': 'Puntuación (daño total) {score}',
   '自己ベスト {best}（更新！）': 'Récord {best} (¡nuevo!)',
@@ -437,17 +316,8 @@ export const UI: Dict = {
     'Bono del anuncio +{n} (venta automática ×{sold} +{gold}G)',
   '広告のボーナス +{n}個': 'Bono del anuncio +{n}',
   拠点へ: 'A la Base',
-  配置へ: 'A Equipar',
-  自分で出撃: '¡Tu turno!',
   もう一度: 'Otra vez',
   倉庫があふれています: 'El Almacén está lleno',
-  起点がありません: 'No hay Origen',
-  'これが伝説の装備の力！\n最大{step}連鎖、{damage}ダメージ！':
-    '¡Ese es el poder del equipo legendario!\n¡Una cadena de {step} eslabones y {damage} de daño!',
-  'ここからは自分の装備で冒険しよう。\n装備を集めて並べて、\nいつかこの姿に！':
-    'A partir de ahora, explora con tu propio equipo. Reúne y organiza equipo, ¡y algún día serás así de fuerte!',
-  'ここからは自分の装備で冒険しよう。\n装備を集めて並べて、いつかこの姿に！\n「自分で出撃」を押してね':
-    'A partir de ahora, explora con tu propio equipo. Reúne y organiza equipo, ¡y algún día serás así de fuerte! Toca "¡Tu turno!".',
   '宝箱から装備をゲット！\n開いたあとにタップすると、能力が見られるよ':
     '¡Conseguiste equipo de los cofres!\nToca un objeto cuando se abra para ver sus estadísticas.',
   '敵を倒すと、宝箱から装備が手に入るよ。\n開いたあとにタップすると、能力が見られる':
@@ -490,9 +360,6 @@ export const UI: Dict = {
   拠点で勇者をタップして着せ替え: 'Toca al héroe en la Base para cambiar su aspecto',
 
   // src/ui/backpackView.ts
-  '必殺 {step}連鎖': 'Especial #{step}',
-  '{step}連鎖 ×{mult}': '#{step} ×{mult}',
-
   // src/ui/chestReveal.ts
   '売却|sold': 'Vendido',
   広告: 'Anuncio',
@@ -504,65 +371,24 @@ export const UI: Dict = {
   右: 'Derecha',
   下: 'Abajo',
   左: 'Izquierda',
-  'アーティファクト（能力 ×{x}・出口の数は固定）': 'Artefacto (estadísticas ×{x}, salidas fijas)',
   消耗品: 'Consumible',
   '{rarity}（能力 ×{x}）': '{rarity} (estadísticas ×{x})',
-  '出口: {dirs}': 'Salidas: {dirs}',
   'なし（末端）': 'Ninguna (fin de la cadena)',
-  '攻撃力 {atk}（{element}・{area}）': 'Ataque {atk} ({element}, {area})',
-  '次への伝達 {s}秒': 'Tiempo de relevo {s} s',
-  '{n}回攻撃（連鎖数は1つ）': 'Golpes ×{n} por eslabón',
-  '会心率 +{pct}%': 'Prob. de crítico +{pct}%',
   '付与: {status} → {element}で{combo}': 'Aplica {status} → {combo} con {element}',
   '付与: {status}': 'Aplica {status}',
-  '{status}を消費して{combo}（×{x}、範囲に拡大）':
-    'Consume el estado {status} → {combo} (×{x}, se extiende a un área)',
   '{status}を消費して{combo}（×{x}）': 'Consume el estado {status} → {combo} (×{x})',
-  '防御値 +{n}（連鎖が通るたびにその場で加算、連鎖数に数えない）':
-    'Defensa +{n} (se suma al instante cada vez que una cadena pasa por aquí; no cuenta como eslabón)',
-  '連鎖の始まり。攻撃せず、連鎖数にも数えない':
-    'Inicia una cadena. No ataca ni cuenta como eslabón.',
   '付け直し {n}回': 'Reforjado ×{n}',
   '売却 {price}G': 'Se vende por {price}G',
   アーティファクト: 'Artefacto',
-  起点: 'Origen',
   防御: 'Defensa',
-  出口: 'Salidas',
   攻撃力: 'Ataque',
   '強化込み {n}': 'Con mejoras {n}',
-  全体攻撃: 'Ataque a todos',
-  '威力 ×{x}': 'Poder ×{x}',
-  貫通: 'Perforación',
-  '狙いの後ろ {n}体にも同じダメージ': 'Mismo daño a {n} detrás del objetivo',
-  連撃: 'Multigolpe',
-  会心率: 'Prob. de crítico',
-  連鎖倍率の伸び: 'Crecimiento del multiplicador',
-  '×{v}まで×1.2ずつ': '×1.2 por eslabón hasta ×{v}',
-  この環を通る連鎖すべて: 'Toda cadena que pase por este anillo',
-  吸血: 'Robo de vida',
-  '与えたダメージの{pct}%を回復': 'Cura el {pct}% del daño causado',
-  疾風: 'Vendaval',
-  'このあとの装備は連鎖数+{n}': 'Los siguientes cuentan como eslabón +{n}',
-  '5秒間、一撃の30%を毎秒': '30% del golpe por segundo durante 5 s',
   付与: 'Aplica',
   '濡れ・油・凍結をまとめて': 'Mojado, Aceite y Congelado a la vez',
-  次への伝達: 'Tiempo de relevo',
   '{s}秒': '{s} s',
-  防御値: 'Defensa',
-  鳴るたびに加算: 'Se suma cada vez que suena',
-  守り: 'Guardia',
-  連鎖中も無防備にならない: 'Nunca vulnerable en cadenas',
-  この配置: 'Esta disposición',
-  どの起点からも届きません: 'Ningún Origen llega aquí',
-  '起点{origin}の{step}連鎖目 ×{mult}': 'Origen {origin}, eslabón {step} ×{mult}',
-  '1ヒット 約{n}': '~{n} por golpe',
-  '起点{origin}の連鎖': 'Cadena del Origen {origin}',
-  連鎖数に数えない: 'No cuenta como eslabón',
   '{status}を付ける → {element}の攻撃で{combo}（×{x}）':
     'Aplica {status} → con {element}: {combo} (×{x})',
   '{status}を付ける': 'Aplica {status}',
-  '{status}の敵に当てると{combo}（×{x}・範囲に拡大）':
-    'Enemigo en estado {status} → {combo} (×{x}, se extiende a un área)',
   '{status}の敵に当てると{combo}（×{x}）': 'Enemigo en estado {status} → {combo} (×{x})',
   ロックする: 'Bloquear',
 
@@ -577,11 +403,8 @@ export const UI: Dict = {
   拠点: 'Base',
 
   // src/ui/pools.ts
-  '会心 {n}': 'Crítico {n}',
-
   // src/ui/shareCard.ts
   '{loop}周目に到達': 'Vuelta {loop} alcanzada',
-  '最大{step}連鎖': 'Cadena máx. {step}',
   '最大ダメージ {damage}': 'Daño máx. {damage}',
 
   // src/ui/tutorial.ts
@@ -597,28 +420,12 @@ export const UI: Dict = {
     '¡Prueba a mejorar "{upgrade}"!\nLas mejoras son permanentes. ¡Toca el botón!',
   '拾った装備は「倉庫」に入るよ。\n使わない装備は、売ってゴールドにできる。\n「倉庫」を押してね':
     'El equipo que recoges va al "Almacén". Puedes vender el que no uses para conseguir oro. ¡Toca "Almacén"!',
-  'ゴールドが貯まったね！\n「鍛冶屋」で、装備の出口の向きを\n変えられるよ。「鍛冶屋」を押してね':
-    '¡Ya tienes oro!\nEn la "Herrería" puedes cambiar la dirección de las salidas de un objeto. ¡Toca "Herrería"!',
   'ゴールドが貯まったね！\n「強化」で、勇者をずっと強くできるよ。\n「強化」を押してね':
     '¡Ya tienes oro!\nCon "Mejorar" haces a tu héroe más fuerte para siempre. ¡Toca "Mejorar"!',
-  '「再抽選」は、出口の向きがランダムに。\n「指定」は、好きな向きを選べるよ':
-    '"Nueva tirada" cambia las salidas a direcciones al azar. Con "A medida" eliges tú las direcciones.',
   'この装備をタップして、選んでみよう': 'Toca este objeto para seleccionarlo.',
-  '閃いた必殺技: {names}': 'Inspiración: {names}',
-  '{el} +{n}（Lv{lv}↑）': '{el} +{n} (Nv{lv}↑)',
-  '{el} +{n}（Lv{lv}）': '{el} +{n} (Nv{lv})',
-  '熟練 {list}': 'Maestría {list}',
   レア順: 'Rareza',
   装備ごと: 'Por equipo',
   黄金ゴブリン: 'Goblin Dorado',
-  'レリックを1つ、盤面のマスへ': 'Pon una reliquia en una casilla del tablero',
-  いらない: 'Omitir',
-  攻撃装備のマスに貼れる: 'Va en equipo de ataque',
-  どの装備のマスにも貼れる: 'Va en cualquier equipo',
-  ここは盤面の外です: 'Eso está fuera del tablero',
-  '地域を抜けると、新しい盤面がもらえます': 'Supera una región para ganar un tablero nuevo',
-  '新しい盤面！': '¡Nuevo tablero!',
-  配置画面で切り替えられます: 'Cambia de tablero en Equipar',
   売れません: 'No se vende',
   'アーティファクトは売れません（1種類につき1つ）':
     'Los artefactos no se pueden vender (uno de cada)',
@@ -628,110 +435,9 @@ export const UI: Dict = {
   '0のセーブを消して、最初から始めます。元のセーブはそのままです。':
     'Borra la partida desde cero y empieza de nuevo. Tu partida real se queda como está.',
   やり直す: 'Reiniciar',
-  'コンボ ×{m}': 'Combo ×{m}',
-  外してから売れます: 'Quítalo antes de venderlo',
-  アクセサリーはまだありません: 'Aún no hay accesorios',
-  'アクセサリー（{n}/{max}）': 'Accesorios ({n}/{max})',
-  '{route}・コンボ ×{m}': '{route} · Combo ×{m}',
-  '{route}・毎秒 約{d}': '{route} · ~{d}/s',
-  'アクセサリーを手に入れた！': '¡Conseguiste un accesorio!',
-  'アクセサリー入れがいっぱいなので {n}個を売りました（+{gold}G）':
-    'Estuche de accesorios lleno: vendidos {n} (+{gold}G)',
-  '1マスに1つだけ（重ねない）': 'Un objeto por casilla (sin apilar)',
-  重ねた装備がある: 'Hay equipo apilado',
-  ほかの盤面で使っている装備: 'Equipo usado en otro tablero',
-  '{boards}で使っています。\n売ると、その盤面から外れます':
-    'Se usa en {boards}.\nSi lo vendes, saldrá de ese tablero.',
-  'ほかの盤面で使っている装備です（詳細から売れます）':
-    'Se usa en otro tablero (puedes venderlo desde sus detalles)',
-  '盤面の起点（番号の石）から出口（矢印）をたどって、隣のマスの装備へ連鎖がつながります。勇者の足元のゲージ（攻撃間隔）がたまると起点が発火し、つながった装備が順番に攻撃します。起点は盤面に1つだけ。':
-    'Una cadena va desde el Origen (la piedra con número) de tu tablero, siguiendo sus salidas (flechas), hacia los objetos de las casillas de al lado. Cuando se llena la barra bajo el héroe (Intervalo de ataque), el Origen se activa y los objetos conectados atacan uno tras otro. Solo un Origen por tablero.',
-  盤面と重ね: 'Tableros y pilas',
-  '・同じ装備は、同じマスに3つまで重ねられます（深い盤面は4つ）。重ねた装備は下から順に鳴り、上ほど強い（下から×1、×1.5、×2）。矢印の向きは一番上の装備で決まります。':
-    '• Puedes apilar hasta 3 objetos iguales en una casilla (4 en el Tablero profundo). Una pila se activa de abajo arriba, y cuanto más arriba, más fuerte (×1, ×1,5, ×2 desde abajo). El objeto de arriba decide la flecha.',
-  '・アーティファクトは重ねられませんが、1つで3回鳴ります（深い盤面は4回）。':
-    '• Los Artefactos no se apilan, pero uno solo se activa 3 veces (4 en el Tablero profundo).',
-  '・敵を倒しても連鎖は途切れません。連鎖の数もそのまま、次の敵へ続きます。':
-    '• Derrotar a un enemigo no corta la cadena. La cuenta de la cadena sigue con el siguiente enemigo.',
-  '・地域を抜けると、新しい盤面がもらえます。盤面ごとに形や得意なことがちがいます。並べ方とアクセサリーは盤面ごとに覚えていて、配置画面の上の ◀ ▶ で切り替えます。':
-    '• Supera una región para ganar un tablero nuevo. Cada tablero tiene su forma y sus puntos fuertes. Cada tablero recuerda su disposición y sus accesorios; cambia con ◀ ▶ arriba en "Equipar".',
-  '・ほかの盤面で使っている装備には、その盤面の名前の印が付きます。まとめて売る・一括売却・合成の材料には入りません。':
-    '• El equipo usado en otro tablero lleva el nombre de ese tablero. Nunca entra en "Elegir y vender", "Venta masiva" ni como material de fusión.',
-  '攻撃力 × レアリティ × 重ね × 連鎖倍率 × コンボ × アクセサリー × 熟練 × 強化 × 追加効果 × 会心（±10%ゆれる）':
-    'Ataque × Rareza × Pila × Multiplicador de cadena × Combo × Accesorios × Maestría × Mejoras × Bonificaciones × Crítico (±10% de variación)',
-  '・同じ装備がそろったら重ねる。一番上（×2）には一番強いものを。':
-    '• Cuando tengas objetos iguales, apílalos. Pon el más fuerte arriba (×2).',
-  熟練と必殺技: 'Maestría y Golpes Especiales',
-  '・装備が鳴るたびに、その属性の熟練がたまります。Lvが1上がるごとに、その属性の装備のダメージ+3%（Lv30まで）。':
-    '• Cada vez que un objeto se activa, crece la Maestría de su elemento. Cada nivel da +3% de daño al equipo de ese elemento (hasta el nivel 30).',
-  '・必殺技は全部で{n}つ。はじめは使えず、並びがそろったときに「閃き」で覚えます。閃く確率は、技の属性の熟練Lv×15%。一度覚えた技はずっと使えて、拠点の「図鑑」に載ります。':
-    '• Golpes Especiales en total: {n}. Al principio no tienes ninguno: aprendes uno con una "inspiración" cuando se forma su combinación. La probabilidad es el nivel de Maestría de su elemento × 15%. Un golpe aprendido es tuyo para siempre y aparece en el "Compendio" de la Base.',
-  アクセサリーとレリック: 'Accesorios y reliquias',
-  '・アクセサリーは、敵が落とす装備にまれについてきます（ボス・金ぴか・黄金ゴブリンは出やすい）。盤面のふちの枠に付けると、条件に合う連鎖で、連鎖全体のコンボ倍率が上がります（上限×20）。':
-    '• A veces un accesorio acompaña al equipo que sueltan los enemigos (más a menudo con jefes, élites doradas y Goblins Dorados). En los espacios del borde del tablero, suben el multiplicador de combo de toda la cadena cuando se cumple su condición (máx. ×20).',
-  '・ボスを倒すたびに、レリックを3つから1つ選んで盤面のマスに置けます。そのマスの装備に効き、そのランの間だけ続きます。':
-    '• Cada vez que derrotas a un jefe, elige 1 de 3 reliquias y ponla en una casilla del tablero. Potencia el objeto de esa casilla hasta el final de la expedición.',
-  '・ランの途中で、まれに黄金ゴブリンが現れます。逃げられる前に倒すと、レア以上の装備を4つ落とします。':
-    '• De vez en cuando aparece un Goblin Dorado durante una expedición. Derrótalo antes de que huya y soltará 4 objetos Raros o mejores.',
-  '・挑戦では、熟練・アクセサリー・レリック・黄金ゴブリンはなし。みんな同じ条件で競います。∞では黄金ゴブリンは出ず、アクセサリーも落ちません。':
-    '• En los Desafíos no hay Maestría, accesorios, reliquias ni Goblins Dorados: todos compiten en igualdad. En ∞ no aparecen Goblins Dorados ni caen accesorios.',
-  '下は倉庫。装備を少し押さえてから、\n盤面へドラッグして置こう':
-    'Abajo está tu Almacén. Mantén presionado un objeto un momento y luego arrástralo al tablero.',
-  '起点（番号の石）から、矢印の向きに\nつながった装備が順番に攻撃するよ。\n起点は盤面に1つだけ！':
-    'Desde el Origen (la piedra con número), los objetos conectados atacan por turnos siguiendo las flechas. ¡Solo un Origen por tablero!',
-  '同じ装備は、同じマスに重ねられる。\n上に重ねたものほど強いよ！':
-    'Puedes apilar objetos iguales en una casilla. ¡Cuanto más arriba, más fuerte!',
-  '盤面のふちは、アクセサリーの枠。\n手に入れたら、ここに付けよう':
-    'El borde del tablero guarda los espacios de accesorios. Cuando consigas uno, ponlo aquí.',
-  '地域を抜けると、新しい盤面がもらえる。\nもらった盤面は、ここで切り替えよう':
-    'Supera una región para ganar un tablero nuevo. Cambia de tablero aquí.',
-  '盤面と消耗品枠の {n}個をすべて倉庫に戻します。':
-    'Se devolverá al Almacén todo lo del tablero y los espacios de consumibles (×{n}).',
-  起点石は盤面に1つだけ: 'Solo una Piedra de Origen por tablero',
-  '拾った装備は、拠点の「配置」で\n盤面に置くと強くなるよ':
-    'Pon el equipo que encontraste en tu tablero desde "Equipar" en la Base para hacerte más fuerte.',
-  '装備を拾ったら、拠点の「配置」で\n盤面に置くと強くなるよ':
-    'Cuando encuentres equipo, ponlo en tu tablero desde "Equipar" en la Base para hacerte más fuerte.',
-  'ここは倉庫。盤面に置いていない\n装備と消耗品が入っているよ':
-    'Este es el Almacén. Aquí se guardan el equipo y los consumibles que no están en tu tablero.',
-  '装備は「配置」で盤面に並べるよ。\n拾った装備もここで置ける。\n「配置」を押してね':
-    'En "Equipar" colocas el equipo en tu tablero. El equipo que recoges también va ahí. ¡Toca "Equipar"!',
-  盤面にある限り: 'Mientras esté en tu tablero',
-  '装備中・ロック中・ほかの盤面で使用中・アーティファクトは売りません':
-    'No se venden objetos equipados, bloqueados ni usados en otro tablero, ni Artefactos',
-  '使える数: {n}つ（装備中・ロック中・ほかの盤面で使用中は除く）':
-    'Disponibles: ×{n} (sin contar equipados, bloqueados ni usados en otros tableros)',
-  挑戦用の配置: 'Disposición del Desafío',
-  この配置で挑戦できます: 'Esta disposición está lista para el Desafío',
-  'ふだんの盤面から組みました。並べ方を詰めよう':
-    'Armado a partir de tu tablero habitual. ¡Ahora afina la disposición!',
-  ふだんの盤面から組む: 'Copiar mi tablero',
-  '今の挑戦用の配置を、ふだんの標準の盤面をもとに組み直します。\n制限に合わない装備は、使える装備に入れ替えます。':
-    'Se rearmará tu disposición del Desafío a partir de tu Tablero estándar habitual.\nEl equipo que no cumpla las reglas se cambiará por equipo permitido.',
-  配置する: 'Editar disposición',
   '攻撃力 +{v}%': 'Ataque +{v}%',
-  ボス特効: 'Matajefes',
   '防御値 +{v}%': 'Defensa +{v}%',
-  'この連鎖のあとの待ち -{v}%': 'Espera tras esta cadena -{v}%',
   上乗せ: 'Bonificación',
-  'ここには形が入りません（同じ装備は、同じ形なら重なります）':
-    'La forma no cabe aquí (el mismo equipo solo se apila si tiene la misma forma)',
-  形: 'Forma',
-  '{n}マス（強さ ×{x}）': '{n} casillas (fuerza ×{x})',
-  '形: {n}マス（強さ ×{x}）': 'Forma: {n} casillas (fuerza ×{x})',
-  呼応: 'Llamada',
-  '防具|call': 'armadura',
-  '起点石|call': 'un Origen',
-  '同じ装備|call': 'el mismo equipo',
-  '{element}の攻撃|call': 'un ataque de {element}',
-  '前に鳴るのが{x}': 'la pieza anterior es {x}',
-  '次に鳴るのが{x}': 'una pieza siguiente es {x}',
-  'ダメージ +{v}%|call': 'daño +{v}%',
-  '{cond}なら {eff}': 'Si {cond}: {eff}',
-  '・装備には形があります。大きい形ほど一撃が重くなります（1回の連鎖で鳴るのは1回）。同じ装備は、同じ形どうしなら重ねられます。':
-    '• El equipo tiene forma. Cuanto más grande, más fuerte golpea (igual suena una sola vez por cadena). El mismo equipo solo se apila si tiene la misma forma.',
-  '・◆は呼応。前や次に鳴る装備が条件に合うと強くなります。配置画面では、条件が合った装備の数字に◆が付きます。':
-    '• ◆ es una Llamada: el equipo se fortalece si la pieza que suena antes o después cumple la llamada. En el tablero, el equipo con la llamada cumplida muestra ◆ junto a su número.',
   // Trial 「役」 (debug only)
   '撃破！': '¡Derrotado!',
   '覚醒 最大': 'Despertar MÁX',
@@ -750,8 +456,6 @@ export const UI: Dict = {
   '{g}つの装備が覚醒': '{g} equipos despertados',
   '+{n}（強さ ×{x}）': '+{n} (fuerza ×{x})',
   '覚醒 +{n}（強さ ×{x}）': 'Despertar +{n} (fuerza ×{x})',
-  '・同じ装備（種類もレアリティも同じ）を使うと「覚醒」できます。1回ごとに強さ+10%、+5まで。使った装備はなくなります。':
-    '・Usa una copia del mismo equipo (mismo tipo y rareza) para "despertarlo": +10% de fuerza cada vez, hasta +5. El equipo usado desaparece.',
   覚醒した装備は合成に使えません: 'El equipo despertado no se puede usar en la fusión',
   覚醒した装備を売る: 'Vender equipo despertado',
   セットを選ぶ: 'Elegir conjunto',
@@ -769,6 +473,93 @@ export const UI: Dict = {
   '盾 {n}': 'Escudo {n}',
   なぞった順: 'Trazadas',
   'れんさ ×{n}': 'Cadena ×{n}',
+  '最大なぞり {step}個・最大ダメージ {damage}': 'Trazo máx. {step} · Daño máx. {damage}',
+  '・同じ装備・同じレアリティを3つ集めると、鍛冶屋の「合成」（倉庫の詳細カードからも）で1つ上のレアリティを狙えます。成功率はコモン→レア80%（20G）、レア→エピック50%（100G）、エピック→レジェンド25%（500G）。失敗すると、材料と同じレアリティのランダムな装備が1つ手に入ります。矢印の向きは新しく決まります。':
+    '• Junta 3 del mismo objeto con la misma rareza y usa "Fusionar" en la Herrería (o en su ficha de detalles del Almacén) para intentar subir de rareza. Probabilidad de éxito: Común→Raro 80% (20G), Raro→Épico 50% (100G), Épico→Legendario 25% (500G). Si falla, recibes 1 objeto aleatorio de la misma rareza. La dirección de las flechas se sortea de nuevo.',
+  最大なぞり: 'Trazo máx.',
+  '装備中・ロック中・アーティファクトは売りません':
+    'No se venden objetos equipados ni bloqueados, ni Artefactos',
+  'ここは倉庫。セットに入れていない\n装備と消耗品が入っているよ':
+    'Este es el Almacén. Aquí se guardan el equipo que no está en tu conjunto y los consumibles.',
+  '矢印の数は変わらず、方向だけが変わります': 'El número de flechas no cambia; solo su dirección',
+  'ゴールドが貯まったね！\n「鍛冶屋」で、装備の矢印の向きを\n変えられるよ。「鍛冶屋」を押してね':
+    '¡Ya tienes oro!\nEn la "Herrería" puedes cambiar la dirección de las flechas de un objeto. ¡Toca "Herrería"!',
+  '鍛冶屋では、装備の矢印の向きを変えたり、\n同じ装備を3つ集めて「合成」して\n上のレアリティを狙えるよ':
+    'En la Herrería puedes cambiar la dirección de las flechas de un objeto, o usar "Fusionar" con 3 objetos iguales para intentar subir de rareza.',
+  '「再抽選」は、矢印の向きがランダムに。\n「指定」は、好きな向きを選べるよ':
+    '"Nueva tirada" cambia las flechas a direcciones al azar.\nCon "A medida" eliges tú las direcciones.',
+  '使える数: {n}つ（装備中・ロック中は除く）':
+    'Disponibles: ×{n} (sin contar equipados ni bloqueados)',
+  '失敗すると{rarity}のランダムな装備が1つ（矢印の向きは新しく）':
+    'Si falla: 1 objeto {rarity} aleatorio (con nuevas direcciones de flechas)',
+  '強化とスキルは使わず、勇者は最初の強さ。なぞり方の腕が勝負です。':
+    'Sin mejoras ni habilidades: el héroe tiene su fuerza inicial. Todo depende de cómo traces.',
+  '拾った装備は、拠点の「セット」に\n入れると盤面に落ちてくるよ':
+    'Mete el equipo que encontraste en el "Conjunto" de la Base y caerá al tablero.',
+  '装備を拾ったら、拠点の「セット」に\n入れると盤面に落ちてくるよ':
+    'Cuando encuentres equipo, mételo en el "Conjunto" de la Base y caerá al tablero.',
+  'アーティファクト（能力 ×{x}・矢印の数は固定）': 'Artefacto (estadísticas ×{x}, flechas fijas)',
+  '矢印: {dirs}': 'Flechas: {dirs}',
+  '最大なぞり {step}個': 'Trazo máx. {step}',
+  'レアリティは{rarity}まで': 'Rareza máxima: {rarity}',
+  'セットは{n}種類まで': 'Conjunto: máximo {n} tipos',
+  '強化・スキル・レリックは使わない（勇者は最初の強さ）':
+    'Sin mejoras, habilidades ni reliquias (héroe con su fuerza inicial)',
+  '・戦闘では、セットに入れた武器が盤面に落ちてきます。同じ武器を指でなぞってつなぎ、離すと発火します。となり同士なら、ななめにもつながります。':
+    '• En combate, las armas de tu conjunto caen al tablero. Traza con el dedo las armas iguales para unirlas y suelta para activarlas. Las piezas vecinas también se unen en diagonal.',
+  '・敵はこちらを待たずに、自分の間合いで攻撃してきます。発火の演出の間だけ、敵も残り時間も止まります。':
+    '• Los enemigos no te esperan: atacan a su propio ritmo. Los enemigos y el tiempo restante solo se detienen mientras dura la animación de una activación.',
+  '・発火した駒は消えて、上から新しい駒が落ちてきます。落ちた先で同じ武器が4つ以上かたまると、勝手に発火します。':
+    '• Las piezas activadas desaparecen y caen piezas nuevas desde arriba. Si al caer se juntan 4 o más armas iguales, se activan solas.',
+  '・セットは5枠。同じ種類は1つだけ入れられます。空いた枠は×の駒になって落ちてきます（となりで発火すると消えます）。':
+    '• El conjunto tiene 5 huecos. Solo cabe una de cada tipo. Los huecos vacíos caen como piezas × (desaparecen cuando se activa una pieza de al lado).',
+  '・駒1つのダメージは、その武器の攻撃力（レアリティ・覚醒・上乗せ込み）。なぞった順に1つごとに×1.2ずつ強くなるので、長くつなぐほど大きくなります。':
+    '• El daño de una pieza es el Ataque de su arma (con rareza, despertar y bonificación). En el orden del trazo, cada pieza es ×1.2 más fuerte, así que cuanto más larga la cadena, mayor el daño.',
+  '・発火した駒の矢印の先にある駒は強化されます（属性の武器は追加ダメージ、物理と打撃は威力、防具は盾）。強化された駒をなぞると、そのぶん上乗せされます。':
+    '• Una pieza activada potencia las piezas a las que apuntan sus flechas (armas elementales: daño extra; Físico y Contundente: potencia; armadura: escudo). Al trazar una pieza potenciada, se suma ese extra.',
+  '・防具をなぞると盾になり、敵の攻撃を先に受け止めます。盾は最大HPの半分までためられます。':
+    '• Trazar armadura te da escudo, que recibe primero los ataques enemigos. Puedes acumular escudo hasta la mitad de tu HP máximo.',
+  '・状態異常は1回の発火で1回。敵に残った状態に合う属性で発火するとコンボ（感電・爆発・粉砕・浄化・封印）になり、大きなダメージが出ます。':
+    '• Los estados se aplican una vez por activación. Si activas con el elemento que encaja con el estado que le queda al enemigo, haces un combo (Descarga, Explosión, Destrozo, Purificación, Sello) con mucho daño.',
+  '・群れを1回の発火でまとめて倒すと残り時間が+1.5秒、ボスを倒すと+8秒のびます。余ったダメージは、同じ群れの後ろの敵へ抜けます。':
+    '• Si derrotas a todo un grupo con una sola activación, ganas +1.5 s de tiempo; si derrotas a un jefe, +8 s. El daño sobrante pasa a los enemigos de detrás del mismo grupo.',
+  '必殺技・レリック・スキル': 'Técnicas especiales, reliquias y habilidades',
+  '・決まった武器を、決まった順番で3回なぞると、3回目が必殺技（ダメージ×2.5）になります。出せる必殺技は「セット」の画面と図鑑で確かめられます。':
+    '• Si trazas ciertas armas en cierto orden tres veces, la tercera es una técnica especial (daño ×2.5). Puedes ver tus técnicas especiales en la pantalla "Conjunto" y en el Compendio.',
+  '・ボスを倒すたびに、レリックを3つから1つ選べます。レリックは「こうなぞると効く」という条件つきで、その出撃の間だけ続きます。':
+    '• Cada vez que derrotas a un jefe, eliges 1 de 3 reliquias. Cada reliquia tiene una condición ("funciona si trazas así") y dura solo esa expedición.',
+  '・ボスを倒すたびにスキルポイントが1つ手に入ります。地域選択の「スキル」で、中心から外へ広がる網の節を覚えられます。つながった節だけ覚えられ、振り直しは無料です。':
+    '• Cada jefe derrotado te da 1 punto de habilidad. En "Habilidades", en la selección de región, puedes aprender nodos de una red que se extiende del centro hacia fuera. Solo se aprenden los nodos conectados, y reiniciar es gratis.',
+  '・広告を見ると、ご褒美がもらえます：結果画面で「戦利品を2倍にする」（1日3回、同じ数だけ抽選し直してもう1セット）、鍛冶屋で「無料で再抽選」（1日3回）。':
+    '• Al ver un anuncio recibes una recompensa: "Doble botín" en los resultados (3 al día; se sortea otra tanda con la misma cantidad) y "Tirada gratis" en la Herrería (3 al día).',
+  '・鍛冶屋では矢印の向きを付け直せます（数は変わりません）。レアリティが高いほど料金も上がります。':
+    '• En la Herrería puedes cambiar la dirección de las flechas (el número no cambia). Cuanto mayor la rareza, mayor el precio.',
+  '戦闘で落ちてくる武器は「セット」で選ぶよ。\n拾った装備もここで入れられる。\n「セット」を押してね':
+    'Las armas que caen en combate se eligen en "Conjunto". Aquí también metes el equipo que recojas. ¡Toca "Conjunto"!',
+  'セットは、制限に合う装備から自動で組まれます':
+    'El conjunto se arma solo con equipo que cumple las reglas',
+  '3回目のなぞりがダメージ×2.5': 'El tercer trazo: daño ×2.5',
+  'スキルポイント +{n}': 'Puntos de habilidad +{n}',
+  '同じ武器を指でなぞって、離すと発火！\nとなり同士なら、ななめにもつながるよ。\n長くつなぐほど強い':
+    'Traza armas iguales con el dedo y suelta para activarlas. Las vecinas también se unen en diagonal. ¡Más larga, más fuerte!',
+  '敵はこちらを待たずに攻撃してくる。\n盾の武器をなぞると、盾で受けられるよ':
+    'Los enemigos atacan sin esperarte.\nTraza armas de escudo para parar sus golpes',
+  '残り時間。0になるか、HPがなくなると終わり。\n拾った装備は持ち帰れるよ':
+    'Tiempo restante. Se acaba al llegar a 0 o sin HP.\nTe llevas el equipo que recojas',
+  '消耗品 {n} / {max}': 'Consumibles {n} / {max}',
+  'ここで「セット」を選ぶよ。\n選んだ武器が、戦闘で上から落ちてくる。\n空いた枠は×になるから、5つ選ぼう':
+    'Aquí eliges tu "Conjunto".\nLas armas elegidas caen desde arriba en combate.\nLos huecos vacíos son ×: ¡elige 5!',
+  '攻撃力 {atk}（{element}）': 'Ataque {atk} ({element})',
+  'なぞると盾 +{n}': 'Al trazar: escudo +{n}',
+  矢印: 'Flechas',
+  なぞり: 'Trazo',
+  'つなげるほど1つごとに ×{x}': 'Por cada pieza unida: ×{x}',
+  '{s}秒間、与えたダメージの{pct}%を毎秒':
+    'Durante {s} s, el {pct}% del daño infligido cada segundo',
+  盾: 'Escudo',
+  なぞった数だけ加算: 'Se suma por cada pieza trazada',
+  '発火すると、矢印の先の駒を強化する':
+    'Al activarse, potencia las piezas a las que apuntan las flechas',
   撤退: 'Retirada',
   決定: 'Aceptar',
   '動かして見わたす。タップで中身を見る': 'Arrastra para explorar. Toca un nodo para leerlo',

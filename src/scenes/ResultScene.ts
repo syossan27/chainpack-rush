@@ -1,15 +1,7 @@
 // リザルト: 終了理由、到達周回、戦利品の宝箱開封（レアリティの低い順。高いほど派手）、最大連鎖段数、最大ダメージ
-import { markDemoDone, runTutorial } from '../ui/tutorial';
+import { runTutorial } from '../ui/tutorial';
 import { sfx } from '../audio/sfx';
-import { PROGRESS } from '../config/balance';
-import {
-  TOAST_STEP_MS,
-  showAchievements,
-  showNewBoards,
-  showNewCharms,
-  showNewLooks,
-} from '../ui/achievementToast';
-import { acceptCharms } from '../core/charmSave';
+import { TOAST_STEP_MS, showAchievements, showNewLooks } from '../ui/achievementToast';
 import { grantCosmetics } from '../core/cosmeticRewards';
 import { checkAchievements } from '../core/achievements';
 import type { AchievementDef } from '../data/achievements';
@@ -38,14 +30,6 @@ import { showItemDetail } from '../ui/itemInfo';
 import { COLORS, H, W, textStyle } from '../ui/theme';
 import { buildShareImage, shareImage } from '../ui/shareCard';
 import { shareText, type ShareSummary } from '../core/shareText';
-import { itemMap } from '../core/economy';
-import { challengeLoadoutOf } from '../core/challengeLoadout';
-import { challengeOfPeriod } from '../core/challenge';
-import { ownedBoards } from '../core/boards';
-import type { BoardDef } from '../data/boards';
-import { recordMastery, type MasteryGain } from '../core/mastery';
-import { ELEMENT_NAMES } from '../data/items';
-import { getTechnique } from '../data/techniques';
 import { rankScore } from '../core/ranking';
 import { ensureName, rankingReady, submitScore } from '../platform/ranking';
 import { num, t } from '../i18n';
@@ -163,11 +147,9 @@ export class ResultScene extends Phaser.Scene {
       return;
     }
     const { result, regionId } = last;
-    const demo = last.demo === true;
     const challenge = last.challenge ?? null;
     let challengeBest = false;
-    // 撤退の確定: 戦利品をすべて倉庫へ、記録を更新して保存。
-    // 体験ラン（借りた伝説の装備）は、倉庫にも記録にも残さない
+    // 撤退の確定: 戦利品をすべて倉庫へ、記録を更新して保存
     let added: ItemInstance[] = [];
     let auto: { uids: string[]; gold: number } = { uids: [], gold: 0 };
     let unlocked: string | null = null;
@@ -181,41 +163,27 @@ export class ResultScene extends Phaser.Scene {
       stars: regionStars(save, regionId),
     };
     let achieved: AchievementDef[] = [];
-    let mastery: { gains: MasteryGain[]; learned: string[] } | null = null;
     let newLooks: string[] = [];
-    let newBoards: BoardDef[] = [];
-    // The charms brought home (and any sold because the case was full)
-    let charmsGot: ReturnType<typeof acceptCharms> | null = null;
-    if (demo) markDemoDone();
-    else {
-      consumeItems(save, result.usedConsumables);
-      added = acceptLoot(save, result.drops);
-      if (result.charms?.length) charmsGot = acceptCharms(save, result.charms);
-      // 使い切った消耗品の枠へ、倉庫（今回の戦利品も含む）から同じものを入れ直す
-      refilled = refillConsumables(save).length;
-      // 自動売却（倉庫で設定したレアリティ以下）
-      auto = autoSellDrops(save, added);
-      if (challenge) {
-        // 挑戦: 地域の記録・ゴールド・★には数えない。今の期間の自己ベスト（合計ダメージ）だけ
-        const score = Math.round(result.stats.totalDamage);
-        if (save.challenge.period !== challenge.period)
-          save.challenge = { period: challenge.period, best: 0, bestLoop: 0 };
-        challengeBest = score > save.challenge.best;
-        if (challengeBest)
-          save.challenge = { period: challenge.period, best: score, bestLoop: result.reachedLoop };
-        save.stats.runs++;
-      } else {
-        const hadBoards = ownedBoards(save).map((b) => b.id);
-        unlocked = recordRun(save, regionId, result).unlocked;
-        // Clearing a region for the first time gives its board
-        newBoards = ownedBoards(save).filter((b) => !hadBoards.includes(b.id));
-        // The run's rings and sparks grow the hero's mastery
-        if (last.mastery && result.stats.rings)
-          mastery = recordMastery(save, result.stats.rings, result.stats.sparks ?? []);
-        achieved = checkAchievements(save, result);
-        // Looks earned by this run's stars or endless loop
-        newLooks = grantCosmetics(save);
-      }
+    consumeItems(save, result.usedConsumables);
+    added = acceptLoot(save, result.drops);
+    // 使い切った消耗品の枠へ、倉庫（今回の戦利品も含む）から同じものを入れ直す
+    refilled = refillConsumables(save).length;
+    // 自動売却（倉庫で設定したレアリティ以下）
+    auto = autoSellDrops(save, added);
+    if (challenge) {
+      // 挑戦: 地域の記録・ゴールド・★には数えない。今の期間の自己ベスト（合計ダメージ）だけ
+      const score = Math.round(result.stats.totalDamage);
+      if (save.challenge.period !== challenge.period)
+        save.challenge = { period: challenge.period, best: 0, bestLoop: 0 };
+      challengeBest = score > save.challenge.best;
+      if (challengeBest)
+        save.challenge = { period: challenge.period, best: score, bestLoop: result.reachedLoop };
+      save.stats.runs++;
+    } else {
+      unlocked = recordRun(save, regionId, result).unlocked;
+      achieved = checkAchievements(save, result);
+      // Looks earned by this run's stars or endless loop
+      newLooks = grantCosmetics(save);
     }
     persist();
     session.lastResult = null;
@@ -226,15 +194,7 @@ export class ResultScene extends Phaser.Scene {
       this,
       W / 2,
       110,
-      t(
-        demo
-          ? '体験おわり！'
-          : dead
-            ? '力尽きた…'
-            : result.reason === 'timeout'
-              ? '時間切れ！'
-              : '撤退！',
-      ),
+      t(dead ? '力尽きた…' : result.reason === 'timeout' ? '時間切れ！' : '撤退！'),
       420,
     );
     title.setScale(0.3).setAngle(-8);
@@ -259,8 +219,8 @@ export class ResultScene extends Phaser.Scene {
           });
       }
     }
-    // 結果を画像にして共有（体験ランは借りた装備なので出さない）
-    if (!demo) {
+    // 結果を画像にして共有
+    {
       // Names stay as data keys: the share card and share text translate them
       const summary: ShareSummary = {
         regionName: getRegion(regionId).name,
@@ -281,14 +241,7 @@ export class ResultScene extends Phaser.Scene {
           if (sharing) return;
           sharing = true;
           void (async () => {
-            const blob = await buildShareImage(
-              this,
-              summary,
-              challenge
-                ? challengeLoadoutOf(save, challengeOfPeriod(challenge.period).rules)
-                : save.loadout,
-              itemMap(save),
-            );
+            const blob = await buildShareImage(this, summary, last.set ?? []);
             const res = blob ? await shareImage(blob, shareText(summary)) : 'failed';
             sharing = false;
             if (res === 'saved') this.flash(t('画像を保存しました（文はコピー済み）'));
@@ -328,7 +281,7 @@ export class ResultScene extends Phaser.Scene {
     // 記録（羊皮紙）
     panel(this, W / 2, 408, W - 60, 206, 'paper');
     // 自己ベストを更新した記録（初めてのランは、比べるものがないので出さない）
-    const comparable = !demo && !challenge && !prev.first;
+    const comparable = !challenge && !prev.first;
     const stats: { label: string; value: string; isNew: boolean }[] = [
       { label: t('ボス撃破'), value: `${result.stats.bossesDefeated}`, isNew: false },
       {
@@ -337,8 +290,8 @@ export class ResultScene extends Phaser.Scene {
         isNew: false,
       },
       {
-        label: t('最大連鎖'),
-        value: t('{n}連鎖', { n: result.stats.maxStep }),
+        label: t('最大なぞり'),
+        value: t('{n}個', { n: result.stats.maxStep }),
         isNew: comparable && result.stats.maxStep > prev.step,
       },
       {
@@ -365,10 +318,10 @@ export class ResultScene extends Phaser.Scene {
         this.stamp(x + lbl.displayWidth + 30, y + 2, 'NEW!', 500 + i * 120, 15);
       }
     });
-    if (challenge ? challengeBest : !demo && !prev.first && result.reachedLoop > prev.loop)
+    if (challenge ? challengeBest : !prev.first && result.reachedLoop > prev.loop)
       this.stamp(W / 2 + 200, 220, t('自己ベスト！'), 400);
-    // 地域の★（3・6・10周目のボス撃破）。★ごとに攻撃+3%・最大HP+5
-    const gained = demo || challenge ? 0 : regionStars(save, regionId) - prev.stars;
+    // 地域の★（3・6・10周目のボス撃破）
+    const gained = challenge ? 0 : regionStars(save, regionId) - prev.stars;
     if (gained > 0) {
       this.stamp(
         W / 2 - 200,
@@ -376,43 +329,11 @@ export class ResultScene extends Phaser.Scene {
         gained > 1 ? t('★×{n}獲得！', { n: gained }) : t('★獲得！'),
         700,
       );
-      fitText(
-        this.add
-          .text(
-            W / 2,
-            290,
-            t('★ボーナス: 攻撃+{atk}%・最大HP+{hp}', {
-              atk: Math.round(PROGRESS.starAttack * 100 * gained),
-              hp: PROGRESS.starHp * gained,
-            }),
-            textStyle(20, '#ffe27a'),
-          )
-          .setOrigin(0.5),
-        W - 40,
-      );
     }
     if (achieved.length > 0) showAchievements(this, achieved, 62, 1400);
     // After the achievement cards, so the two never overlap
     if (newLooks.length > 0)
       showNewLooks(this, newLooks, 62, 1400 + achieved.length * TOAST_STEP_MS);
-    // A new board's card comes after the achievement and look cards
-    if (newBoards.length > 0)
-      showNewBoards(
-        this,
-        newBoards,
-        62,
-        1400 + (achieved.length + newLooks.length) * TOAST_STEP_MS,
-      );
-    // Charms come after the board cards
-    if (charmsGot)
-      showNewCharms(
-        this,
-        charmsGot.added,
-        charmsGot.sold.length,
-        charmsGot.gold,
-        62,
-        1400 + (achieved.length + newLooks.length + newBoards.length) * TOAST_STEP_MS,
-      );
     // Notices between the stats and the loot ribbon, stacked so they never overlap
     const notes: Note[] = [];
     if (unlocked)
@@ -421,7 +342,13 @@ export class ResultScene extends Phaser.Scene {
         size: 28,
         color: COLORS.accentText,
       });
-    if (mastery) notes.push(...masteryNotes(mastery));
+    // Every boss beaten was a skill point (banked when it fell; a challenge gives none)
+    if (!challenge && result.stats.bossesDefeated > 0)
+      notes.push({
+        text: t('スキルポイント +{n}', { n: result.stats.bossesDefeated }),
+        size: 24,
+        color: '#ffe27a',
+      });
     this.showNotes(notes);
     let lootRibbon = ribbon(this, W / 2, 590, t('戦利品 {n}', { n: added.length }), 300).setScale(
       0.8,
@@ -475,25 +402,23 @@ export class ResultScene extends Phaser.Scene {
       const best = num(save.challenge.best);
       emptyText.setText(
         items.length === 0
-          ? demo
-            ? t('借りた伝説の装備は、お返ししたよ\n（体験なので戦利品はなし）')
-            : challenge
+          ? challenge
+            ? [
+                t('挑戦「{name}」', { name: t(challenge.name) }),
+                t('スコア（合計ダメージ） {score}', { score: num(result.stats.totalDamage) }),
+                challengeBest
+                  ? t('自己ベスト {best}（更新！）', { best })
+                  : t('自己ベスト {best}', { best }),
+              ].join('\n')
+            : regionId === 'endless'
               ? [
-                  t('挑戦「{name}」', { name: t(challenge.name) }),
-                  t('スコア（合計ダメージ） {score}', { score: num(result.stats.totalDamage) }),
-                  challengeBest
-                    ? t('自己ベスト {best}（更新！）', { best })
-                    : t('自己ベスト {best}', { best }),
+                  t('エンドレスは装備が出ません'),
+                  t('自己ベスト {loop}周目・ダメージ {damage}', {
+                    loop: save.endless.bestLoop,
+                    damage: num(save.endless.bestDamage),
+                  }),
                 ].join('\n')
-              : regionId === 'endless'
-                ? [
-                    t('エンドレスは装備が出ません'),
-                    t('自己ベスト {loop}周目・ダメージ {damage}', {
-                      loop: save.endless.bestLoop,
-                      damage: num(save.endless.bestDamage),
-                    }),
-                  ].join('\n')
-                : t('戦利品なし')
+              : t('戦利品なし')
           : '',
       );
       if (items.length === 0) return;
@@ -589,59 +514,31 @@ export class ResultScene extends Phaser.Scene {
       skin: 'blue',
       icon: 'home',
     });
-    // 同じ地域へもう一度。倉庫があふれている・起点がないときは配置画面へ
+    // 同じ地域へもう一度。倉庫があふれているときは倉庫へ
     // 挑戦は地域を覚えない（開放していない地域のこともある）。「もう一度」は同じ挑戦
     if (!challenge) session.regionId = regionId;
     // 挑戦は装備が出ないので、倉庫があふれていても同じ挑戦はできる
-    // Every battle is fought by tracing (a set fills itself: no origin needed)
-    const blocked = challenge ? null : sortieBlock(save);
-    const block = blocked === 'noOrigin' ? null : blocked;
+    const block = challenge ? null : sortieBlock(save);
     const again = () => {
       if (!block && challenge) session.challenge = challenge;
-      this.scene.start(block ? 'StageSelect' : 'Trace');
+      if (block) this.scene.start('Base', { page: 'storage' });
+      else this.scene.start('Trace');
     };
-    new Button(
-      this,
-      W / 2 + 170,
-      H - 110,
-      t(block ? '配置へ' : demo ? '自分で出撃' : 'もう一度'),
-      again,
-      { width: 300, height: 100, fontSize: 34, skin: 'gold', icon: block ? 'bag' : 'swords' },
-    );
+    new Button(this, W / 2 + 170, H - 110, t(block ? '倉庫' : 'もう一度'), again, {
+      width: 300,
+      height: 100,
+      fontSize: 34,
+      skin: 'gold',
+      icon: block ? 'bag' : 'swords',
+    });
     // Above the 300px-wide button
     if (block)
       fitText(
         this.add
-          .text(
-            W / 2 + 170,
-            H - 178,
-            t(block === 'storageFull' ? '倉庫があふれています' : '起点がありません'),
-            textStyle(18, COLORS.textWarn),
-          )
+          .text(W / 2 + 170, H - 178, t('倉庫があふれています'), textStyle(18, COLORS.textWarn))
           .setOrigin(0.5),
         320,
       );
-    if (demo) {
-      runTutorial(this, 'demoEnd', [
-        {
-          rect: { x: W / 2, y: 408, w: W - 50, h: 216 },
-          text: t('これが伝説の装備の力！\n最大{step}連鎖、{damage}ダメージ！', {
-            step: result.stats.maxStep,
-            damage: Math.round(result.stats.maxDamage),
-          }),
-        },
-        {
-          rect: { x: W / 2 + 170, y: H - 110, w: 312, h: 112 },
-          text: t(
-            block
-              ? 'ここからは自分の装備で冒険しよう。\n装備を集めて並べて、\nいつかこの姿に！'
-              : 'ここからは自分の装備で冒険しよう。\n装備を集めて並べて、いつかこの姿に！\n「自分で出撃」を押してね',
-          ),
-          onTap: again,
-        },
-      ]);
-      return;
-    }
     runTutorial(this, 'result', [
       {
         rect: { x: W / 2, y: 850, w: W - 26, h: 424 },
@@ -656,8 +553,8 @@ export class ResultScene extends Phaser.Scene {
         // Not an action step: the player should still be able to inspect the loot here
         text: t(
           added.length > 0
-            ? '拾った装備は、拠点の「配置」で\n盤面に置くと強くなるよ'
-            : '装備を拾ったら、拠点の「配置」で\n盤面に置くと強くなるよ',
+            ? '拾った装備は、拠点の「セット」に\n入れると盤面に落ちてくるよ'
+            : '装備を拾ったら、拠点の「セット」に\n入れると盤面に落ちてくるよ',
         ),
       },
     ]);
@@ -669,33 +566,6 @@ interface Note {
   text: string;
   size: number;
   color: string;
-  /** Pulse it a few times (a mastery level went up) */
+  /** Pulse it a few times */
   pulse?: boolean;
-}
-
-/** The techniques sparked, and the top three elements' mastery gains */
-function masteryNotes(m: { gains: readonly MasteryGain[]; learned: readonly string[] }): Note[] {
-  const out: Note[] = [];
-  if (m.learned.length > 0) {
-    const names = m.learned.map((id) => t(getTechnique(id)?.name ?? id)).join(' / ');
-    out.push({ text: t('閃いた必殺技: {names}', { names }), size: 24, color: '#ffe27a' });
-  }
-  const top = [...m.gains].sort((a, b) => b.added - a.added).slice(0, 3);
-  if (top.length === 0) return out;
-  const up = top.some((g) => g.levelAfter > g.levelBefore);
-  const list = top
-    .map((g) => {
-      const el = t(ELEMENT_NAMES[g.element] ?? g.element);
-      return g.levelAfter > g.levelBefore
-        ? t('{el} +{n}（Lv{lv}↑）', { el, n: g.added, lv: g.levelAfter })
-        : t('{el} +{n}（Lv{lv}）', { el, n: g.added, lv: g.levelAfter });
-    })
-    .join('  ');
-  out.push({
-    text: t('熟練 {list}', { list }),
-    size: 20,
-    color: up ? COLORS.accentText : COLORS.text,
-    pulse: up,
-  });
-  return out;
 }

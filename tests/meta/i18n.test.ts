@@ -12,10 +12,13 @@ import {
 import { DICT_PARTS, DICTS, type TargetLang } from '../../src/i18n/dicts';
 import type { Domain } from '../../src/i18n/dicts/types';
 import { READY_LANGS } from '../../src/i18n/setup';
-import { BASE_HERO_STATS, Combat, type RunConfig } from '../../src/core/combat';
-import { createInitialSave } from '../../src/core/save';
-import { itemMap } from '../../src/core/economy';
-import { replayRun, sameResult } from '../../src/core/replay';
+import {
+  replayTrace,
+  traceConsume,
+  type TraceRunConfig,
+  type TraceState,
+} from '../../src/core/trace';
+import { botRun, gear } from '../helpers';
 
 const { keys, violations } = scan();
 const TARGETS = Object.keys(DICT_PARTS) as TargetLang[];
@@ -120,34 +123,37 @@ describe('言語の選び方', () => {
 
 describe('言語を変えても勝負の結果は同じ（ランキングの検証が通る）', () => {
   it('どの言語で遊んでも、記録の再生結果は日本語のときと一致する', () => {
-    const cfgOf = (seed: number): RunConfig => {
-      const s = createInitialSave();
-      return {
-        seed,
-        regionId: 'cave',
-        loadout: s.loadout,
-        items: itemMap(s),
-        hero: { ...BASE_HERO_STATS, maxHp: 400 },
-        consumableSlots: 2,
-        noLoot: true,
-      };
+    const cfg: TraceRunConfig = {
+      seed: 42,
+      set: ['sword', 'dagger', 'oil_bottle', 'torch', 'wood_shield'].map((id) => gear(id)),
+      regionId: 'cave',
+      hero: { maxHp: 400, attackMult: 1, runTime: 30 },
     };
-    const play = () => {
-      const c = new Combat(cfgOf(42));
-      while (!c.ended) {
-        if (c.tick === 300) c.useConsumable(0);
-        c.step();
-      }
-      return c.result();
-    };
+    const play = () =>
+      botRun(cfg.seed, cfg.set, cfg.regionId, cfg.hero, (s, turn) => {
+        if (turn === 3) traceConsume(s, 'heal');
+      });
+    /** What a run came to: the end, the numbers the records read, and what the player did */
+    const outcome = (s: TraceState) => ({
+      ticks: s.ticks,
+      reason: s.run!.reason,
+      loop: s.run!.loop,
+      totalDamage: s.run!.totalDamage,
+      kills: s.run!.kills,
+      heroHp: s.heroHp,
+      drops: s.run!.drops.map((d) => [d.defId, d.rarity, d.exits]),
+      inputs: s.inputs,
+    });
     const ja = play();
+    expect(ja.over).toBe(true);
+    expect(ja.inputs.length).toBeGreaterThan(5);
     // A pseudo-translation that changes every string
     const pseudo = Object.fromEntries([...keys.keys()].map((k) => [k, `«${k}»`]));
     registerDict('de', pseudo);
     setLang('de');
     const de = play();
-    expect(sameResult(ja, de)).toBe(true);
-    const again = replayRun(cfgOf(42), de.inputs ?? []);
-    expect(again && sameResult(ja, again)).toBe(true);
+    expect(outcome(de)).toEqual(outcome(ja));
+    const again = replayTrace(cfg, de.inputs);
+    expect(again && outcome(again)).toEqual(outcome(ja));
   });
 });

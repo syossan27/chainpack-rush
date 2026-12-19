@@ -35,9 +35,8 @@ describe('初心者向けの案内', () => {
       return deserializeSave(JSON.stringify(data));
     };
 
-    it('もう遊んだ人には、体験ランもあとで足したタブの案内も含めて、どの案内も出さない', () => {
+    it('もう遊んだ人には、あとで足したタブの案内も含めて、どの案内も出さない', () => {
       const seen = oldSave(3).tutorialSeen;
-      expect(seen).toContain('demo');
       expect(seen).toEqual(expect.arrayContaining([...TUTORIAL_KEYS]));
     });
 

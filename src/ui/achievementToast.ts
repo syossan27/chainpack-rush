@@ -1,17 +1,12 @@
 // 実績達成の知らせ: 画面の上から金の札が1枚ずつ降りてきて、少し置いて消える（操作は止めない）
 import Phaser from 'phaser';
 import type { AchievementDef } from '../data/achievements';
-import type { BoardDef } from '../data/boards';
 import { getCosmetic } from '../core/cosmetics';
 import { sfx } from '../audio/sfx';
 import { t } from '../i18n';
-import { boardTraitText } from './boardText';
 import { cosmeticTexture } from './cosmeticsView';
 import { fitText } from './kit/widgets';
-import { rarityCss, textStyle } from './theme';
-import { getCharm } from '../data/charms';
-import type { CharmInstance } from '../core/charms';
-import { charmText } from './charmList';
+import { textStyle } from './theme';
 
 const HOLD_MS = 1700;
 /** Time from one card to the next (a later list of cards can start after this many steps) */
@@ -111,87 +106,6 @@ export function showNewLooks(
         .text(w / 2 - 18, -30, t('拠点で勇者をタップして着せ替え'), textStyle(15, '#c8c0d8'))
         .setOrigin(1, 0.5),
       w - 36 - tag.width - 16,
-    );
-    root.add([tag, name, desc]);
-  });
-}
-
-/** A board earned by clearing a region, in the same card */
-export function showNewBoards(
-  scene: Phaser.Scene,
-  list: readonly BoardDef[],
-  y = 150,
-  delay = 0,
-): void {
-  dropCards(scene, list.length, y, delay, (i, root, w) => {
-    const def = list[i]!;
-    const tag = scene.add
-      .text(-w / 2 + 18, -30, t('新しい盤面！'), textStyle(20, '#7fe0ff'))
-      .setOrigin(0, 0.5);
-    const trait = scene.add
-      .text(w / 2 - 18, 12, boardTraitText(def) ?? '', textStyle(20, '#ffd25a'))
-      .setOrigin(1, 0.5);
-    fitText(trait, w / 2 - 18);
-    const name = fitText(
-      scene.add.text(-w / 2 + 18, 12, t(def.name), textStyle(30, '#ffe27a')).setOrigin(0, 0.5),
-      w - 36 - trait.displayWidth - 16,
-    );
-    const desc = fitText(
-      scene.add
-        .text(w / 2 - 18, -30, t('配置画面で切り替えられます'), textStyle(15, '#c8c0d8'))
-        .setOrigin(1, 0.5),
-      w - 36 - tag.width - 16,
-    );
-    root.add([tag, name, trait, desc]);
-  });
-}
-
-/**
- * The charms a run brought home, one card each, and a last card when the case was
- * full and some were sold
- */
-export function showNewCharms(
-  scene: Phaser.Scene,
-  added: readonly CharmInstance[],
-  soldCount: number,
-  gold: number,
-  y = 150,
-  delay = 0,
-): void {
-  dropCards(scene, added.length + (soldCount > 0 ? 1 : 0), y, delay, (i, root, w) => {
-    const c = added[i];
-    const def = c ? getCharm(c.defId) : undefined;
-    if (!c || !def) {
-      root.add(
-        fitText(
-          scene.add
-            .text(
-              0,
-              0,
-              t('アクセサリー入れがいっぱいなので {n}個を売りました（+{gold}G）', {
-                n: soldCount,
-                gold,
-              }),
-              textStyle(20, '#ffd25a'),
-            )
-            .setOrigin(0.5),
-          w - 36,
-        ),
-      );
-      return;
-    }
-    const tag = scene.add
-      .text(-w / 2 + 18, -30, t('アクセサリーを手に入れた！'), textStyle(20, '#7fe0ff'))
-      .setOrigin(0, 0.5);
-    const name = fitText(
-      scene.add
-        .text(-w / 2 + 18, 0, t(def.name), textStyle(28, rarityCss(c.rarity)))
-        .setOrigin(0, 0.5),
-      w - 36,
-    );
-    const desc = fitText(
-      scene.add.text(-w / 2 + 18, 30, charmText(c), textStyle(16, '#c8c0d8')).setOrigin(0, 0.5),
-      w - 36,
     );
     root.add([tag, name, desc]);
   });

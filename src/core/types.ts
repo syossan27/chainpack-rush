@@ -91,29 +91,15 @@ export interface ItemInstance {
   locked?: boolean;
   /** The worth of the affixes it had before they were removed (%; src/core/bonus.ts). Absent: none */
   bonus?: number;
-  /** Its shape on the board (core/shapes.ts), rolled when picked up. Absent: one cell */
-  shape?: import('./shapes').ShapeId;
   /** 重ねる: how many copies of it were fed into it (core/awaken.ts). Absent: none */
   stars?: number;
-  /** 呼応: its orders on the pieces rung around it (core/calls.ts). Absent: none */
-  calls?: import('./calls').Call[];
 }
 
+/** The consumable slots (the name is from when this also held the board) */
 export interface Loadout {
-  width: number;
-  height: number;
-  cells: (string | null)[]; // ItemInstance.uid、行優先
-  originOrder: string[]; // 起点の uid を発火順に
   consumables: string[];
   /** 消耗品枠に入れておきたい消耗品（defId）。使い切ったら、倉庫から同じものを自動で入れ直す */
   consumableAuto?: string[];
-  /**
-   * Stacked board (trial): the items under each cell's top item, bottom first (same length as
-   * cells). The top item (cells[i]) rings last and its arrows lead on. Absent on an ordinary board
-   */
-  under?: string[][];
-  /** Stacked board (trial): which board it is (data/boards.ts: shape, holes, trait) */
-  board?: import('../data/boards').BoardId;
 }
 
 export interface ChainStep {

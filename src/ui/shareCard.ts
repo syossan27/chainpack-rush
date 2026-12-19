@@ -1,8 +1,6 @@
 // 結果の共有用の画像（配置と記録を1枚に）を作って、端末の共有か保存に渡す
-import { portCell, topCells } from '../core/shapes';
 import type Phaser from 'phaser';
-import type { Dir, ItemInstance, Loadout } from '../core/types';
-import { getItemDef } from '../data/items';
+import type { Dir, ItemInstance } from '../core/types';
 import { iconKey } from '../data/sprites';
 import { num, t } from '../i18n';
 import { font, rarityCss } from './theme';
@@ -10,14 +8,12 @@ import { SHARE_TAG, type ShareSummary } from '../core/shareText';
 
 const CW = 720;
 const CH = 960;
-const CONSUMABLE_BG = '#2f8f8a';
 
 /** 共有用の画像を作る（PNG の Blob） */
 export async function buildShareImage(
   scene: Phaser.Scene,
   s: ShareSummary,
-  loadout: Loadout,
-  items: ReadonlyMap<string, ItemInstance>,
+  set: readonly ItemInstance[],
 ): Promise<Blob | null> {
   const cv = document.createElement('canvas');
   cv.width = CW;
@@ -77,7 +73,7 @@ export async function buildShareImage(
   );
   // Two stats side by side. If either runs past its half (long translations), each gets half the
   // card and shrinks to fit
-  const stepStat = t('最大{step}連鎖', { step: s.maxStep });
+  const stepStat = t('最大なぞり {step}個', { step: s.maxStep });
   const damageStat = t('最大ダメージ {damage}', { damage: num(s.maxDamage) });
   const sw = measure(stepStat, 28);
   const dw = measure(damageStat, 28);
@@ -91,41 +87,30 @@ export async function buildShareImage(
     text(damageStat, (CW * 3) / 4, 270, 28, '#ff9a7a', CW / 2 - 32);
   }
 
-  // 配置（バックパック）
-  const cell = Math.min(88, Math.floor(620 / loadout.width), Math.floor(520 / loadout.height));
-  const gw = cell * loadout.width;
-  const gh = cell * loadout.height;
+  // The set: the weapons that fell, in a row
+  const cell = 124;
+  const gw = cell * set.length;
   const ox = (CW - gw) / 2;
-  const oy = 320 + (540 - gh) / 2;
+  const oy = 320 + (540 - cell) / 2;
   g.fillStyle = '#3a2c1c';
-  g.fillRect(ox - 10, oy - 10, gw + 20, gh + 20);
-  for (let y = 0; y < loadout.height; y++) {
-    for (let x = 0; x < loadout.width; x++) {
-      const px = ox + x * cell;
-      const py = oy + y * cell;
-      g.fillStyle = '#241a12';
-      g.fillRect(px + 2, py + 2, cell - 4, cell - 4);
-      const uid = loadout.cells[y * loadout.width + x];
-      const it = uid ? items.get(uid) : undefined;
-      if (!it) continue;
-      const def = getItemDef(it.defId);
-      g.fillStyle = def.kind === 'consumable' ? CONSUMABLE_BG : rarityCss(it.rarity);
-      g.fillRect(px + 4, py + 4, cell - 8, cell - 8);
-      g.fillStyle = 'rgba(0,0,0,0.25)';
-      g.fillRect(px + 8, py + 8, cell - 16, cell - 16);
-      // A piece with a shape: its picture on its first cell, each arrow on its port cell
-      const at = y * loadout.width + x;
-      const cells = topCells(loadout, uid!);
-      const key = iconKey(it.defId);
-      if (cells[0] === at && scene.textures.exists(key)) {
-        const src = scene.textures.get(key).getSourceImage() as CanvasImageSource;
-        const size = cell - 24;
-        g.drawImage(src, px + 12, py + 12, size, size);
-      }
-      for (const d of it.exits)
-        if ((cells.length > 1 ? portCell(it, cells, d) : at) === at) arrow(g, px, py, cell, d);
+  g.fillRect(ox - 10, oy - 10, gw + 20, cell + 20);
+  set.forEach((it, x) => {
+    const px = ox + x * cell;
+    const py = oy;
+    g.fillStyle = '#241a12';
+    g.fillRect(px + 2, py + 2, cell - 4, cell - 4);
+    g.fillStyle = rarityCss(it.rarity);
+    g.fillRect(px + 4, py + 4, cell - 8, cell - 8);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    g.fillRect(px + 8, py + 8, cell - 16, cell - 16);
+    const key = iconKey(it.defId);
+    if (scene.textures.exists(key)) {
+      const src = scene.textures.get(key).getSourceImage() as CanvasImageSource;
+      const size = cell - 24;
+      g.drawImage(src, px + 12, py + 12, size, size);
     }
-  }
+    for (const d of it.exits) arrow(g, px, py, cell, d);
+  });
   text(SHARE_TAG, CW / 2, CH - 50, 30, '#ffe27a');
   return new Promise((res) => cv.toBlob((b) => res(b), 'image/png'));
 }

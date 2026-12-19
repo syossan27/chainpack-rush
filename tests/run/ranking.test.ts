@@ -32,7 +32,7 @@ const gear = (defId: string, rarity: ItemInstance['rarity'] = 'common'): ItemIns
 const SET = [gear('sword'), gear('dagger'), gear('bow'), gear('torch'), gear('wood_shield')];
 const START = Date.UTC(2026, 0, 1);
 const NOW = START + 1000;
-const BASIS: HeroBasis = { maxHp: 2, atb: 0, attack: 3, runTime: 1 };
+const BASIS: HeroBasis = { maxHp: 2, attack: 3, runTime: 1 };
 const OWNED = ['a0c', 'a02', 'a1c'];
 
 /** A bot plays a ranked run and builds the record a device would send */

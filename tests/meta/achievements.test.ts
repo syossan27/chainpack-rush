@@ -2,15 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { checkAchievements } from '../../src/core/achievements';
 import { createInitialSave, deserializeSave, serializeSave } from '../../src/core/save';
 import { ACHIEVEMENTS } from '../../src/data/achievements';
-import type { RunResult } from '../../src/core/combat';
+import type { RunResult } from '../../src/core/runResult';
 
 const run = (p: Partial<RunResult['stats']> & { loop?: number }): RunResult => ({
   reason: 'timeout',
   usedConsumables: [],
-  progress: 0,
   reachedLoop: p.loop ?? 1,
   drops: [],
-  ticks: 0,
   stats: {
     fires: 0,
     maxStep: 0,

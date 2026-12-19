@@ -1,7 +1,7 @@
 // Bots for the trial 「なぞり」 (core/trace.ts): how far a greedy player gets, and where the damage
 // comes from. Usage: npx tsx tools/traceBot.ts   (RUNS=200, CASCADE_MIN=4 to try another rule)
 import { Rng } from '../src/core/rng';
-import { BASE_HERO_STATS } from '../src/core/combat';
+import { HERO, SIM } from '../src/config/balance';
 import {
   TRACE,
   longestPath,
@@ -60,9 +60,9 @@ const moveTime = (len: number) => 1.0 + 0.15 * len;
 const REGION = process.env.REGION;
 if (REGION) {
   const hero = {
-    maxHp: Number(process.env.HP ?? BASE_HERO_STATS.maxHp),
+    maxHp: Number(process.env.HP ?? HERO.maxHp),
     attackMult: Number(process.env.ATK ?? 1),
-    runTime: BASE_HERO_STATS.runTime ?? 30,
+    runTime: SIM.runDuration,
   };
   // GROW=<runs>: one player repeats the region; every boss beaten is a skill point, spent at once
   // on the cheapest open skill. SLOW=<x>: the player takes x times as long per move (a weak player)

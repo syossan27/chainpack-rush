@@ -17,10 +17,8 @@ import {
 import { ITEM_DEFS, getItemDef } from '../data/items';
 import { t } from '../i18n';
 import { ENDLESS, REGIONS } from '../data/regions';
-import type { HeroStats, RunResult } from './combat';
-import { otherBoardUse } from './boardSave';
+import type { HeroStats, RunResult } from './runResult';
 import { applyAwaken, awakenPlan, awakenable, starsOf, type AwakenPlan } from './awaken';
-import { stackAt } from './stack';
 import { allowsRarity, createItem, lineItemFor, pickDef, rerollExits, rollLoot } from './loot';
 import type { Rng } from './rng';
 import type { SaveData } from './save';
@@ -43,18 +41,17 @@ export function totalStars(save: SaveData): number {
 }
 
 export function heroStats(save: SaveData): HeroStats {
-  return heroFrom(save.upgrades, totalStars(save));
+  return heroFrom(save.upgrades);
 }
 
-/** 強化の段と★の数から、勇者の強さ（ランキングでサーバーも同じ計算をする） */
-export function heroFrom(
-  u: Pick<SaveData['upgrades'], 'maxHp' | 'atb' | 'attack' | 'runTime'>,
-  stars: number,
-): HeroStats {
+/**
+ * 強化の段から、勇者の強さ（ランキングでサーバーも同じ計算をする）。★の報酬はなくなった
+ * （スキルの網が代わり）
+ */
+export function heroFrom(u: Pick<SaveData['upgrades'], 'maxHp' | 'attack' | 'runTime'>): HeroStats {
   return {
-    maxHp: HERO.maxHp + UPGRADES.maxHp.effect * u.maxHp + PROGRESS.starHp * stars,
-    atbTime: Math.max(HERO.minAtbTime, HERO.atbTime - UPGRADES.atb.effect * u.atb),
-    attackMult: 1 + UPGRADES.attack.effect * u.attack + PROGRESS.starAttack * stars,
+    maxHp: HERO.maxHp + UPGRADES.maxHp.effect * u.maxHp,
+    attackMult: 1 + UPGRADES.attack.effect * u.attack,
     runTime: Math.min(TIME_BONUS.maxRunTime, SIM.runDuration + UPGRADES.runTime.effect * u.runTime),
   };
 }
@@ -64,7 +61,7 @@ export function consumableSlots(save: SaveData): number {
 }
 
 export function storageCapacity(save: SaveData): number {
-  return STORAGE.baseCapacity + UPGRADES.storage.effect * save.upgrades.storage;
+  return STORAGE.baseCapacity + UPGRADES.storage.effect * save.upgrades.storage + save.storageBonus;
 }
 
 /** 開放した後半の地域（火山から）の数 */
@@ -127,9 +124,6 @@ export function sellPrice(item: ItemInstance): number {
 /** 装備中（今の盤面・消耗品枠・なぞりのセット）のアイテム */
 export function equippedUids(save: SaveData): Set<string> {
   const s = new Set<string>();
-  for (const c of save.loadout.cells) if (c) s.add(c);
-  // The items stacked under the tops are placed too
-  for (const st of save.loadout.under ?? []) for (const u of st) s.add(u);
   for (const c of save.loadout.consumables) s.add(c);
   // The set of weapons that fall in the trace battle
   for (const u of save.trace.set) s.add(u);
@@ -167,14 +161,7 @@ export function sellItems(save: SaveData, uids: readonly string[]): number {
     total += sellPrice(it);
     return false;
   });
-  // Off the board (a stacked item's place is taken by the one below it)
-  const l = save.loadout;
-  l.cells.forEach((_, i) => {
-    const left = stackAt(l, i).filter((u) => !set.has(u));
-    l.cells[i] = left[left.length - 1] ?? null;
-    if (l.under) l.under[i] = left.slice(0, -1);
-  });
-  l.originOrder = l.originOrder.filter((u) => !set.has(u));
+  save.trace.set = save.trace.set.filter((u) => !set.has(u));
   save.loadout.consumables = save.loadout.consumables.filter((u) => !set.has(u));
   save.gold += total;
   return total;
@@ -188,12 +175,8 @@ export function overflowSellPlan(save: SaveData): { uids: string[]; gold: number
   const over = storageCount(save) - storageCapacity(save);
   if (over <= 0) return { uids: [], gold: 0 };
   const eq = equippedUids(save);
-  // Gear used on another board is kept (sold from its details only, with a warning)
-  const elsewhere = otherBoardUse(save);
   const picks = save.inventory
-    .filter(
-      (i) => !eq.has(i.uid) && !i.locked && !elsewhere.has(i.uid) && !getItemDef(i.defId).artifact,
-    )
+    .filter((i) => !eq.has(i.uid) && !i.locked && !getItemDef(i.defId).artifact)
     .map((i) => ({ i, consumable: getItemDef(i.defId).kind === 'consumable' ? 1 : 0 }))
     // Awakened gear goes last
     .sort(
@@ -402,7 +385,6 @@ export function synthPlan(save: SaveData, uid: string): SynthPlan {
         eq.has(uid) ? '装備中は合成に使えません（外してから）' : 'ロック中は合成に使えません',
       ),
     };
-  const elsewhere = otherBoardUse(save);
   const mates = save.inventory
     .filter(
       (i) =>
@@ -412,8 +394,7 @@ export function synthPlan(save: SaveData, uid: string): SynthPlan {
         !i.locked &&
         // An awakened gear is never used up without being asked for
         starsOf(i) === 0 &&
-        !eq.has(i.uid) &&
-        !elsewhere.has(i.uid),
+        !eq.has(i.uid),
     )
     .sort((a, b) => (a.bonus ?? 0) - (b.bonus ?? 0) || a.rerollCount - b.rerollCount);
   const uids = [uid, ...mates.slice(0, SYNTH.count - 1).map((i) => i.uid)];
@@ -470,7 +451,7 @@ const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legen
  * caps the copies (1: one at a time)
  */
 export function awakenPlanFor(save: SaveData, uid: string, limit = Infinity): AwakenPlan {
-  const kept = new Set([...equippedUids(save), ...otherBoardUse(save).keys()]);
+  const kept = new Set(equippedUids(save));
   return awakenPlan(save.inventory, uid, kept, limit);
 }
 
@@ -487,7 +468,7 @@ export function awakenItem(save: SaveData, uid: string, limit = Infinity): Awake
  */
 export function awakenBoardPlan(save: SaveData): { gears: number; copies: number; uids: string[] } {
   // Planned on a copy of the inventory, so that two placed copies do not count the same spare
-  const kept = new Set([...equippedUids(save), ...otherBoardUse(save).keys()]);
+  const kept = new Set(equippedUids(save));
   const on = equippedUids(save);
   let inv: ItemInstance[] = save.inventory;
   const targets = inv
@@ -574,11 +555,9 @@ export function recordRun(
   return { unlocked };
 }
 
-export type SortieBlock = 'noOrigin' | 'storageFull' | null;
+export type SortieBlock = 'storageFull' | null;
 
 export function sortieBlock(save: SaveData): SortieBlock {
-  const board = save.loadout;
-  if (!board.originOrder.some((u) => board.cells.includes(u))) return 'noOrigin';
   if (storageCount(save) > storageCapacity(save)) return 'storageFull';
   return null;
 }

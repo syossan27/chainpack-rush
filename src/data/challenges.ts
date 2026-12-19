@@ -1,12 +1,12 @@
-// 2週替わりの挑戦: 全員が同じ地域・同じ乱数の種・同じ制限で、自分の装備を並べて合計ダメージを競う。
-// 強化と★は使わない（勇者は初期の強さ）。装備とゴールドは出ない。
+// 2週替わりの挑戦: 全員が同じ地域・同じ乱数の種・同じ制限で、自分の装備のセットで合計ダメージを競う。
+// 強化とスキルは使わない（勇者は初期の強さ）。装備とゴールドは出ない。
 import type { Element, ItemKind, Rarity } from '../core/types';
 
 export interface ChallengeRules {
   /** 置ける装備のレアリティの上限（アーティファクトは置けない） */
   maxRarity: Rarity;
-  /** One item per cell: nothing stacked */
-  noStack?: boolean;
+  /** The set holds this many kinds of gear at most (the other slots fall as ×) */
+  maxKinds?: number;
   /** 置ける攻撃装備の属性（省略時はすべて） */
   elements?: Element[];
   /** 置けない種類 */
@@ -32,11 +32,11 @@ export const CHALLENGES: readonly ChallengeDef[] = [
     rules: { maxRarity: 'rare' },
   },
   {
-    id: 'no_stack',
-    name: '重ねない連鎖',
-    text: '1マスに1つだけ。重ねずに、矢印の道筋で城壁に挑む',
+    id: 'three_kinds',
+    name: '三つの武器',
+    text: 'セットは3種類まで。残りは×になって落ちてくる城壁で、どこまで削れるか',
     regionId: 'rampart',
-    rules: { maxRarity: 'epic', noStack: true },
+    rules: { maxRarity: 'epic', maxKinds: 3 },
   },
   {
     id: 'elements',

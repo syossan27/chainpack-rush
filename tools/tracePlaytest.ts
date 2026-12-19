@@ -28,7 +28,7 @@ import type { ItemInstance } from '../src/core/types';
 import { getItemDef } from '../src/data/items';
 import { REGIONS } from '../src/data/regions';
 import { SKILL_NODES, buySkill, skillArmOf, skillFx, skillSpent } from '../src/data/traceSkills';
-import { buyUpgrades, sellJunk, synthAll } from './bot';
+import { buyUpgrades, sellJunk, synthAll } from './growBot';
 
 const PLAYERS = Number(process.env.PLAYERS ?? 20);
 const RUNS = Number(process.env.RUNS ?? 300);
@@ -112,7 +112,7 @@ function play(player: number): Mark {
     }
     const region = REGIONS[Math.max(0, open - 1 - back)]!;
     const s = newRegionTrace(rng.int(1e9) + 1, set, region.id, {
-      ...heroFrom(save.upgrades, 0),
+      ...heroFrom(save.upgrades),
       skills: skillFx(save.trace.owned),
       ownedArtifacts: [...ownedArtifactIds(save)],
       firstRun: save.stats.runs === 0,
@@ -141,7 +141,6 @@ function play(player: number): Mark {
     recordRun(save, region.id, {
       reason: r.reason ?? 'timeout',
       usedConsumables: [],
-      progress: 0,
       reachedLoop: r.loop,
       drops: r.drops,
       stats: {
@@ -154,7 +153,6 @@ function play(player: number): Mark {
         gold: r.gold,
         sweeps: r.sweeps,
       },
-      ticks: 0,
     });
     if (r.bosses === 0) dry++;
     else {

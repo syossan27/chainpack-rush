@@ -494,7 +494,7 @@ export const ECONOMY = {
   artifactReroll: 1000,
 } as const;
 
-export type UpgradeId = 'maxHp' | 'atb' | 'attack' | 'runTime' | 'consumableSlots' | 'storage';
+export type UpgradeId = 'maxHp' | 'attack' | 'runTime' | 'consumableSlots' | 'storage';
 
 export interface UpgradeDef {
   id: UpgradeId;
@@ -524,7 +524,6 @@ export const UPGRADES: Record<UpgradeId, UpgradeDef> = {
     perRegionLevels: 12,
     lateGrowth: 1.058,
   },
-  atb: { id: 'atb', name: '攻撃間隔', effect: 0.025, baseCost: 120, growth: 1.265, maxLevel: 20 }, // 1.5→1.0秒
   attack: {
     id: 'attack',
     name: '攻撃倍率',

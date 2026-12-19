@@ -5,8 +5,6 @@
 // サーバーは装備と強化が正しい範囲かを確かめ、同じ出撃を最初から再生して、結果が一致したときだけ記録する。
 import { HERO, SIM, UPGRADES } from '../config/balance';
 import { validBonus } from './bonus';
-import { validCalls } from './calls';
-import { shapeAllowed } from './shapes';
 import { validStars } from './awaken';
 import { currentChallenge, itemViolation } from './challenge';
 import { heroFrom } from './economy';
@@ -42,7 +40,6 @@ export type RankMode = 'challenge' | 'endless';
 /** 勇者の強さのもとになる強化（エンドレスだけ。挑戦は最初の強さ） */
 export interface HeroBasis {
   maxHp: number;
-  atb: number;
   attack: number;
   runTime: number;
 }
@@ -95,11 +92,11 @@ export function rankedHero(
       noRelics: true,
       ...flags,
     };
-  const h = heroFrom(hero, 0);
+  const h = heroFrom(hero);
   return {
     maxHp: h.maxHp,
     attackMult: h.attackMult,
-    runTime: h.runTime ?? SIM.runDuration,
+    runTime: h.runTime,
     skills: skillFx(skills ?? []),
     ...flags,
   };
@@ -181,6 +178,7 @@ export function verifySubmission(
   // セット: 5つまで、攻撃か防御の装備、種類はそれぞれ1つ
   if (!Array.isArray(sub.set) || sub.set.length < 1 || sub.set.length > TRACE.slots)
     return no('set');
+  if (rules?.maxKinds && sub.set.length > rules.maxKinds) return no('rules');
   const kinds = new Set<string>();
   for (const it of sub.set) {
     if (!validItem(it) || !traceUsable(it) || kinds.has(it.defId)) return no('item');
@@ -234,14 +232,12 @@ function validInput(i: TraceInput): boolean {
 
 function validHero(h: HeroBasis): boolean {
   const late = REGIONS.length - 3;
-  const ok = (v: number, id: 'maxHp' | 'atb' | 'attack' | 'runTime') => {
+  const ok = (v: number, id: 'maxHp' | 'attack' | 'runTime') => {
     const d = UPGRADES[id];
     const max = d.maxLevel + (d.perRegionLevels ?? 0) * late;
     return Number.isInteger(v) && v >= 0 && v <= max;
   };
-  return (
-    ok(h.maxHp, 'maxHp') && ok(h.atb, 'atb') && ok(h.attack, 'attack') && ok(h.runTime, 'runTime')
-  );
+  return ok(h.maxHp, 'maxHp') && ok(h.attack, 'attack') && ok(h.runTime, 'runTime');
 }
 
 function validItem(it: ItemInstance): boolean {
@@ -257,7 +253,7 @@ function validItem(it: ItemInstance): boolean {
   if (!it.exits.every((d) => DIRS.includes(d))) return false;
   // 出口の数: アーティファクトは決まった数、ほかは4つまで（合成で増えることがある）
   if (def.artifact && it.exits.length !== def.artifact.exits.length) return false;
-  return validBonus(it) && shapeAllowed(it) && validCalls(it) && validStars(it);
+  return validBonus(it) && validStars(it);
 }
 
 /** Season name in the current language ('challenge-3' → '挑戦 第4回', 'endless-24323' → 'エンドレス 2026年12月') */

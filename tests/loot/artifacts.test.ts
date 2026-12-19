@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ECONOMY, HERO, LOOT, NO_LUCK, RARITY } from '../../src/config/balance';
-import { chainMultiplier } from '../../src/core/chain';
-import { BASE_HERO_STATS, Combat, type CombatEvent } from '../../src/core/combat';
+import { ECONOMY, LOOT, RARITY } from '../../src/config/balance';
 import {
   canReorient,
   doubleLoot,
@@ -23,21 +21,9 @@ import { Rng } from '../../src/core/rng';
 import { createInitialSave, deserializeSave, serializeSave } from '../../src/core/save';
 import { getItemDef } from '../../src/data/items';
 import { REGIONS, getRegion, type RegionDef } from '../../src/data/regions';
-import { build, type Placed } from '../helpers';
+import { TRACE, newRegionTrace, traceFire } from '../../src/core/trace';
+import { botRun, gear } from '../helpers';
 
-const dummy = (placed: Placed[], extra: Partial<ConstructorParameters<typeof Combat>[0]> = {}) => {
-  const { loadout, items } = build(7, 3, placed);
-  return new Combat({
-    seed: 1,
-    regionId: 'grassland',
-    loadout,
-    items,
-    hero: BASE_HERO_STATS,
-    mode: 'dummy',
-    luck: NO_LUCK,
-    ...extra,
-  });
-};
 /** An Rng whose first next() is `first` (later draws come from the seed) */
 class FirstDraw extends Rng {
   private pending: number | null;
@@ -52,16 +38,6 @@ class FirstDraw extends Rng {
     return v;
   }
 }
-const fireOnce = (c: Combat): CombatEvent[] => {
-  c.fireNext();
-  const evs: CombatEvent[] = [];
-  while (c.chain) {
-    c.step();
-    evs.push(...c.drainEvents());
-  }
-  return evs;
-};
-
 describe('アーティファクト', () => {
   describe.each(ARTIFACT_DEFS.map((d) => [d.id, d] as const))('%s', (_, d) => {
     const made = (['common', 'rare', 'legendary'] as const).map((r) =>
@@ -170,91 +146,32 @@ describe('アーティファクト', () => {
     expect(it.bonus).toBeUndefined();
   });
 
-  it('循環の環: 通る連鎖は、倍率が環の伸び（riseTo まで速く）で伸びる', () => {
-    const row = (withRing: boolean): Placed[] => [
-      { uid: 'o', defId: 'origin_stone', x: 0, y: 0, exits: ['right'] },
-      ...[1, 2, 3, 4, 5, 6].map((x) => ({
-        uid: `s${x}`,
-        defId: withRing && x === 1 ? 'ouroboros' : 'sword',
-        x,
-        y: 0,
-        exits: ['right'] as Placed['exits'],
-      })),
-      ...[0, 1, 2, 3, 4, 5, 6].map((x) => ({
-        uid: `t${x}`,
-        defId: 'sword',
-        x: 6 - x,
-        y: 1,
-        exits: ['left'] as Placed['exits'],
-      })),
-    ];
-    // 2段目（右下へ折り返す）の続きまで届くように、6列目は下向き
-    const fix = (p: Placed[]) =>
-      p.map((q) => (q.uid === 's6' ? { ...q, exits: ['down'] as Placed['exits'] } : q));
-    const maxMult = (withRing: boolean) =>
-      Math.max(
-        ...fireOnce(dummy(fix(row(withRing))))
-          .filter((e) => e.type === 'step')
-          .map((e) => (e.type === 'step' ? e.mult : 0)),
-      );
-    // 13 sword steps: no cap any more, and the ring grows faster up to ×4.0
-    expect(maxMult(false)).toBeCloseTo(chainMultiplier(13));
-    expect(maxMult(true)).toBeCloseTo(chainMultiplier(13, getItemDef('ouroboros').riseTo!));
-    expect(maxMult(true)).toBeGreaterThan(maxMult(false) + 1);
-  });
-
   it('賢者の石は3つの状態（凍結・油・濡れ）をまとめて付ける', () => {
-    const c = dummy([
-      { uid: 'o', defId: 'origin_stone', x: 0, y: 0, exits: ['right'] },
-      { uid: 'g', defId: 'sage_stone', x: 1, y: 0, exits: [] },
-    ]);
-    const evs = fireOnce(c);
-    const st = new Set(
-      evs
-        .filter((e) => e.type === 'statusApplied')
-        .map((e) => (e.type === 'statusApplied' ? e.status : '')),
-    );
-    expect([...st].sort()).toEqual(['frozen', 'oil', 'wet']);
+    const set = [gear('sage_stone'), gear('sword'), gear('dagger'), gear('bow')];
+    const s = newRegionTrace(1, set, 'grassland', { maxHp: 100, attackMult: 1, runTime: 30 });
+    // The sage stone (slot 0) in the bottom left corner, no two neighbours of one weapon
+    const W = TRACE.board.w;
+    s.cells = Array.from({ length: W * TRACE.board.h }, (_, i) => ({
+      id: 1000 + i,
+      slot: (i % 2) + 2 * (Math.floor(i / W) % 2),
+      boosts: [],
+    }));
+    s.made = 2000;
+    // An enemy too tough to fall, which never attacks
+    const f = s.run!.foes[0]!;
+    f.hp = f.maxHp = 1e6;
+    f.clock = 1e9;
+    expect(traceFire(s, [(TRACE.board.h - 1) * W])).not.toBeNull();
+    expect([...f.statuses.keys()].sort()).toEqual(['frozen', 'oil', 'wet']);
   });
 
   it('竜牙の剣はボスに強い', () => {
     expect(getItemDef('dragon_fang').bossMult).toBeGreaterThan(1);
   });
-
-  it('不落の城門: 置いてあれば連鎖中も無防備にならない', () => {
-    const placed: Placed[] = [
-      { uid: 'o', defId: 'origin_stone', x: 0, y: 0, exits: ['right'] },
-      ...[1, 2, 3, 4, 5].map((x) => ({
-        uid: `s${x}`,
-        defId: 'sword',
-        x,
-        y: 0,
-        exits: ['right'] as Placed['exits'],
-      })),
-    ];
-    const seen = (p: Placed[]) => {
-      const c = dummy(p);
-      c.fireNext();
-      let any = false;
-      while (c.chain) {
-        any ||= c.unguarded;
-        c.step();
-      }
-      return any;
-    };
-    expect(seen(placed)).toBe(true);
-    expect(
-      seen([...placed, { uid: 'a', defId: 'aegis_gate', x: 6, y: 2, exits: ['up', 'down'] }]),
-    ).toBe(false);
-  });
-
-  it('無防備のあいだは受けるダメージが増える', () => {
-    expect(HERO.unguardedTakenMult).toBeGreaterThan(1);
-  });
 });
 
 describe('廃止したアーティファクト', () => {
-  it('時渡りの砂時計は読み込み時に外し、1000G を返す。配置からも外れる', () => {
+  it('時渡りの砂時計は読み込み時に外し、1000G を返す。セットからも外れる', () => {
     const s = createInitialSave();
     s.inventory.push({
       uid: 'cg',
@@ -263,13 +180,11 @@ describe('廃止したアーティファクト', () => {
       exits: ['right', 'down'],
       rerollCount: 0,
     });
-    s.loadout.cells[11] = 'cg';
-    s.loadout.originOrder.push('cg');
+    s.trace.set = ['cg'];
     const loaded = deserializeSave(serializeSave(s));
     expect(loaded.inventory.some((i) => i.uid === 'cg')).toBe(false);
     expect(loaded.gold).toBe(s.gold + 1000);
-    expect(loaded.loadout.cells).not.toContain('cg');
-    expect(loaded.loadout.originOrder).not.toContain('cg');
+    expect(loaded.trace.set).not.toContain('cg');
     expect(loaded.inventory.length).toBe(s.inventory.length - 1);
   });
 });
@@ -322,26 +237,18 @@ describe('アーティファクトは1種類につき1つ', () => {
     (region as { loot: typeof before }).loot = always;
     try {
       const owned = ARTIFACT_DEFS.slice(2).map((d) => d.id);
-      const { loadout, items } = build(3, 1, [
-        { uid: 'o', defId: 'origin_stone', x: 0, y: 0, exits: ['right'] },
-        { uid: 's', defId: 'greatsword', x: 1, y: 0, exits: [], rarity: 'legendary' },
-      ]);
-      const c = new Combat({
-        seed: 4,
-        regionId: 'grassland',
-        loadout,
-        items,
-        hero: { ...BASE_HERO_STATS, maxHp: 1e9, attackMult: 50 },
+      const set = [
+        gear('greatsword', 'legendary', []),
+        gear('sword', 'legendary', []),
+        gear('axe', 'legendary', []),
+      ];
+      const s = botRun(4, set, 'grassland', {
+        maxHp: 1e9,
+        attackMult: 50,
+        runTime: 30,
         ownedArtifacts: owned,
       });
-      while (!c.ended) {
-        c.step();
-        c.drainEvents();
-      }
-      const got = c
-        .result()
-        .drops.map((d) => d.defId)
-        .filter((id) => getItemDef(id).artifact);
+      const got = s.run!.drops.map((d) => d.defId).filter((id) => getItemDef(id).artifact);
       expect(got.length).toBe(2);
       expect(new Set(got).size).toBe(2);
       expect(got.filter((id) => owned.includes(id))).toEqual([]);

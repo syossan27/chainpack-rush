@@ -10,8 +10,6 @@ import { setAudioSuspended, unlockAudio } from './audio/sfx';
 import { initLifecycle, onAppStateChange } from './platform/lifecycle';
 import { BaseScene } from './scenes/BaseScene';
 import { BootScene } from './scenes/BootScene';
-import { DummyScene } from './scenes/DummyScene';
-import { LoadoutScene } from './scenes/LoadoutScene';
 import { ResultScene } from './scenes/ResultScene';
 import { StageSelectScene } from './scenes/StageSelectScene';
 import { TraceScene } from './scenes/TraceScene';
@@ -67,15 +65,7 @@ const game = new Phaser.Game({
   physics: { default: 'arcade' },
   fps: { target: 60 },
   input: { activePointers: 2 },
-  scene: [
-    BootScene,
-    BaseScene,
-    StageSelectScene,
-    LoadoutScene,
-    DummyScene,
-    ResultScene,
-    TraceScene,
-  ],
+  scene: [BootScene, BaseScene, StageSelectScene, ResultScene, TraceScene],
 });
 
 // デバッグ用（ブラウザのコンソールから参照できるように）

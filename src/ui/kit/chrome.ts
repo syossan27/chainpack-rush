@@ -84,7 +84,7 @@ const TABS: { id: TabId; label: string; icon: IconName }[] = [
   { id: 'smith', label: k('鍛冶屋'), icon: 'anvil' },
   { id: 'home', label: k('拠点'), icon: 'home' },
   { id: 'upgrade', label: k('強化'), icon: 'up' },
-  { id: 'loadout', label: k('配置'), icon: 'bag' },
+  { id: 'loadout', label: k('セット'), icon: 'bag' },
 ];
 
 export class TabBar extends Phaser.GameObjects.Container {
@@ -160,6 +160,6 @@ export class TabBar extends Phaser.GameObjects.Container {
 
 /** タブの移動先 */
 export function goTab(scene: Phaser.Scene, id: TabId): void {
-  if (id === 'loadout') scene.scene.start('Loadout');
+  if (id === 'loadout') scene.scene.start('Trace', { open: 'set', back: 'Base' });
   else scene.scene.start('Base', { page: id });
 }
