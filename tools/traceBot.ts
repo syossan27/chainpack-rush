@@ -1,7 +1,16 @@
 // Bots for the trial 「なぞり」 (core/trace.ts): how far a greedy player gets, and where the damage
 // comes from. Usage: npx tsx tools/traceBot.ts   (RUNS=200, CASCADE_MIN=4 to try another rule)
 import { Rng } from '../src/core/rng';
-import { TRACE, longestPath, newTrace, takeRelic, traceFire, traceTick } from '../src/core/trace';
+import { BASE_HERO_STATS } from '../src/core/combat';
+import {
+  TRACE,
+  longestPath,
+  newRegionTrace,
+  newTrace,
+  takeRelic,
+  traceFire,
+  traceTick,
+} from '../src/core/trace';
 import type { Dir, ItemInstance } from '../src/core/types';
 
 const RUNS = Number(process.env.RUNS ?? 200);
@@ -15,11 +24,13 @@ if (process.env.MOVED)
   (TRACE as { cascadeMoved: boolean }).cascadeMoved = process.env.MOVED === '1';
 const ALL: readonly Dir[] = ['up', 'right', 'down', 'left'];
 
+const RARITY = (process.env.RARITY ?? 'common') as ItemInstance['rarity'];
+
 function gear(defId: string, rng: Rng, exits = 2): ItemInstance {
   const dirs = ALL.slice()
     .sort(() => rng.next() - 0.5)
     .slice(0, exits);
-  return { uid: defId, defId, rarity: 'common', exits: dirs, rerollCount: 0 };
+  return { uid: defId, defId, rarity: RARITY, exits: dirs, rerollCount: 0 };
 }
 
 const SETS: Record<string, string[]> = {
@@ -36,6 +47,72 @@ const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.lengt
 
 /** Seconds a move takes: finding it, then drawing it */
 const moveTime = (len: number) => 1.0 + 0.15 * len;
+
+// REGION=<id>: the same sets against that region's real enemies, with the base hero (RARITY=rare
+// for the gear, HP=<n> / ATK=<mult> for the hero)
+const REGION = process.env.REGION;
+if (REGION) {
+  const hero = {
+    maxHp: Number(process.env.HP ?? BASE_HERO_STATS.maxHp),
+    attackMult: Number(process.env.ATK ?? 1),
+    runTime: BASE_HERO_STATS.runTime ?? 30,
+  };
+  console.log(
+    `region ${REGION}, gear ${RARITY}, hero HP ${hero.maxHp} ×${hero.attackMult}, ${RUNS} runs each`,
+  );
+  console.log(
+    'set | loop reached (median) | bosses beaten (mean) | kills (mean) | timer seconds (median) | died % | gold (mean) | drops (mean)',
+  );
+  for (const [name, ids] of Object.entries(SETS)) {
+    const loops: number[] = [];
+    const bosses: number[] = [];
+    const kills: number[] = [];
+    const secs: number[] = [];
+    const gold: number[] = [];
+    const drops: number[] = [];
+    let dead = 0;
+    for (let r = 0; r < RUNS; r++) {
+      const rng = new Rng(r * 31 + 7);
+      const s = newRegionTrace(
+        r + 1,
+        ids.map((d) => gear(d, rng)),
+        REGION,
+        hero,
+      );
+      let sec = 0;
+      let guard = 0;
+      while (!s.over && guard++ < 5000) {
+        const path = longestPath(s);
+        sec += moveTime(path.length);
+        traceTick(s, moveTime(path.length));
+        if (s.over) break;
+        traceFire(s, path);
+        if (s.offer) takeRelic(s, process.env.RELICS === '0' ? null : s.offer[0]!);
+      }
+      const run = s.run!;
+      loops.push(run.loop);
+      bosses.push(run.bosses);
+      kills.push(run.kills);
+      secs.push(sec);
+      gold.push(run.gold);
+      drops.push(run.drops);
+      if (run.reason === 'dead') dead++;
+    }
+    console.log(
+      [
+        name,
+        median(loops),
+        mean(bosses).toFixed(1),
+        mean(kills).toFixed(1),
+        `${Math.round(median(secs))}s`,
+        Math.round((100 * dead) / RUNS),
+        mean(gold).toFixed(0),
+        mean(drops).toFixed(1),
+      ].join(' | '),
+    );
+  }
+  process.exit(0);
+}
 
 console.log(
   `diagonal ${TRACE.diagonal}, cascadeMin ${TRACE.cascadeMin}, cascadeMult ${TRACE.cascadeMult}, ${RUNS} runs each`,

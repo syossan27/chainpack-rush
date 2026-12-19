@@ -7,11 +7,22 @@
 // Relics (run only): every `relic.every` enemies beaten, the run stops and offers some. A relic
 // does not sit on a cell or a weapon; it pays for a way of tracing (see TRACE_RELICS).
 //
+// Region mode (newRegionTrace): the same board against a real region's enemies, in the main game's
+// own numbers: groups and a boss per loop (core/layout.ts), enemy HP and attack as core/combat.ts
+// scales them, the hero's HP, attack and run time from the save. Shown only: nothing is banked.
+// Provisional: a firing hits the front enemy and the rest of it carries on through the group; the
+// two front enemies and the back row attack; "one hit" for a damage threshold is a whole firing.
+// Left out: elites, the golden goblin, statuses, mastery, charms, consumables.
+//
 // Order of one firing: damage → boosts to the arrows' targets that stay → the fired pieces and the
 // × pieces beside them leave → fall → refill → groups holding a new piece fire (and so on).
+import { BOSS, FIELD, LOOP_SCALING, PROGRESS, TIME_BONUS } from '../config/balance';
+import { getEnemyDef } from '../data/enemies';
 import { getItemDef } from '../data/items';
+import { REGIONS, type RegionDef } from '../data/regions';
 import type { RelicId } from '../data/relics';
 import { TECHNIQUES, TECHNIQUE_MULT, type TechniqueDef } from '../data/techniques';
+import { rollLoop } from './layout';
 import { Rng } from './rng';
 import type { Dir, Element, ItemInstance } from './types';
 import { basePower } from './yaku';
@@ -100,6 +111,62 @@ export interface TraceStats {
   cascadeDamage: number;
 }
 
+export interface Foe {
+  id: number;
+  defId: string;
+  hp: number;
+  maxHp: number;
+  atk: number;
+  interval: number;
+  /** Seconds to its next attack */
+  clock: number;
+  boss: boolean;
+  escort: boolean;
+  enraged: boolean;
+}
+
+/** What the hero brings from the save into a region run */
+export interface TraceHero {
+  maxHp: number;
+  attackMult: number;
+  runTime: number;
+}
+
+export interface RegionRun {
+  region: RegionDef;
+  loop: number;
+  /** The group being fought, front first (a boss stands behind its escorts) */
+  foes: Foe[];
+  /** Groups of this loop still to come; after them, the boss */
+  groups: string[][];
+  bossId: string;
+  bossCame: boolean;
+  rng: Rng;
+  made: number;
+  timeLeft: number;
+  attackMult: number;
+  summonClock: number;
+  kills: number;
+  bosses: number;
+  /** What the run would have paid (shown only) */
+  gold: number;
+  drops: number;
+  reason?: 'dead' | 'timeout';
+}
+
+/** The enemy side after a firing, for the screen */
+export interface FoeView {
+  loop: number;
+  /** The front enemy now (after a kill: the next one) */
+  front: { defId: string; hp: number; maxHp: number; boss: boolean } | null;
+  count: number;
+  /** Enemies this firing beat, in order */
+  killed: string[];
+  /** A threshold enemy shrugged the firing off */
+  blocked: boolean;
+  bossKilled: boolean;
+}
+
 export interface TraceState {
   rng: Rng;
   /** The set: one weapon per slot, each of a different kind; null falls as × */
@@ -125,6 +192,8 @@ export interface TraceState {
   relics: RelicId[];
   /** The relics on offer: the run waits (no tracing, no enemy clock) until takeRelic */
   offer: RelicId[] | null;
+  /** Region mode: the real enemies (then level / enemyHp / enemyMax are not used) */
+  run?: RegionRun;
   stats: TraceStats;
 }
 
@@ -158,6 +227,8 @@ export interface TraceWave {
   enemyHp: number;
   enemyMax: number;
   level: number;
+  /** Region mode */
+  foes?: FoeView;
 }
 
 /** A piece's weapon (null: ×) */
@@ -259,6 +330,198 @@ export function newTrace(seed: number, picked: readonly ItemInstance[]): TraceSt
   return s;
 }
 
+// ----- region mode -----
+
+function spawnFoe(r: RegionRun, defId: string, escort = false): Foe {
+  const def = getEnemyDef(defId);
+  const n = r.loop - 1;
+  const maxHp = def.hp * r.region.power.hp * LOOP_SCALING.hp ** n;
+  return {
+    id: r.made++,
+    defId,
+    hp: maxHp,
+    maxHp,
+    atk: def.atk * r.region.power.atk * LOOP_SCALING.atk ** n,
+    interval: def.interval,
+    clock: def.interval * (def.boss ? 1 : 1 - r.rng.next() * FIELD.attackPhaseJitter),
+    boss: def.boss,
+    escort,
+    enraged: false,
+  };
+}
+
+function startLoop(r: RegionRun): void {
+  const layout = rollLoop(r.region, r.loop, r.rng, r.bossId || undefined);
+  r.groups = layout.groups.map((g) => g.enemies.slice());
+  r.bossId = layout.bossId;
+  r.bossCame = false;
+}
+
+/** Bring on the next group, the boss after the last one, then the next loop */
+function nextFoes(r: RegionRun): void {
+  while (r.foes.length === 0) {
+    const g = r.groups.shift();
+    if (g) r.foes = g.map((id) => spawnFoe(r, id));
+    else if (!r.bossCame) {
+      r.bossCame = true;
+      const boss = spawnFoe(r, r.bossId);
+      const def = getEnemyDef(r.bossId);
+      // A summoner comes with its escorts already called
+      const escorts =
+        def.ability === 'summonEscorts' && def.escortId
+          ? Array.from({ length: def.escortCount ?? 0 }, () => spawnFoe(r, def.escortId!, true))
+          : [];
+      r.foes = [...escorts, boss];
+      r.summonClock = def.summonInterval ?? 0;
+    } else {
+      r.loop++;
+      startLoop(r);
+    }
+  }
+}
+
+/** The same board against a region's real enemies, in the main game's numbers */
+export function newRegionTrace(
+  seed: number,
+  picked: readonly ItemInstance[],
+  regionId: string,
+  hero: TraceHero,
+): TraceState {
+  const s = newTrace(seed, picked);
+  const region = REGIONS.find((x) => x.id === regionId) ?? REGIONS[0]!;
+  const r: RegionRun = {
+    region,
+    loop: 1,
+    foes: [],
+    groups: [],
+    bossId: '',
+    bossCame: false,
+    rng: new Rng(seed * 7919 + 13),
+    made: 0,
+    timeLeft: hero.runTime,
+    attackMult: hero.attackMult,
+    summonClock: 0,
+    kills: 0,
+    bosses: 0,
+    gold: 0,
+    drops: 0,
+  };
+  startLoop(r);
+  nextFoes(r);
+  s.run = r;
+  s.heroMax = Math.round(hero.maxHp);
+  s.heroHp = s.heroMax;
+  return s;
+}
+
+/** A firing's damage against the group: the front enemy first, the rest carries on behind it */
+function hitFoes(s: TraceState, r: RegionRun, damage: number, element: Element): FoeView {
+  const killed: string[] = [];
+  let blocked = false;
+  let bossKilled = false;
+  let left = damage;
+  while (left > 0 && r.foes.length) {
+    const f = r.foes[0]!;
+    const def = getEnemyDef(f.defId);
+    const mult = (r.region.resist?.[element] ?? 1) * (def.resist?.[element] ?? 1);
+    const eff = left * mult;
+    if (def.ability === 'damageThreshold' && eff < (def.threshold ?? BOSS.ironKnightThreshold)) {
+      blocked = true;
+      break;
+    }
+    if (eff < f.hp) {
+      f.hp -= eff;
+      if (def.ability === 'enrage' && !f.enraged && f.hp < f.maxHp * BOSS.enrageAt) {
+        f.enraged = true;
+        f.interval *= BOSS.enrageInterval;
+        f.atk *= BOSS.enrageAtk;
+      }
+      break;
+    }
+    left -= f.hp / mult;
+    r.foes.shift();
+    killed.push(f.defId);
+    if (f.escort) continue;
+    r.kills++;
+    r.gold += r.region.goldPerKill * (f.boss ? PROGRESS.bossGold : 1);
+    if (r.rng.next() < def.dropRate * (f.boss ? 1 : r.region.loot.dropMult)) r.drops++;
+    if (f.boss) {
+      bossKilled = true;
+      r.bosses++;
+      r.timeLeft += TIME_BONUS.boss;
+      // Its escorts leave with it
+      r.foes = [];
+    }
+  }
+  // The next group only comes once this one is gone: what is left of the firing is lost
+  if (r.foes.length === 0) nextFoes(r);
+  if (bossKilled) offerRelics(s);
+  const f = r.foes[0];
+  return {
+    loop: r.loop,
+    front: f ? { defId: f.defId, hp: f.hp, maxHp: f.maxHp, boss: f.boss } : null,
+    count: r.foes.length,
+    killed,
+    blocked,
+    bossKilled,
+  };
+}
+
+/** Enemies that reach the hero: the front two, and the back row */
+function attackers(r: RegionRun): Foe[] {
+  return r.foes.filter((f, i) => i < FIELD.rowsPerColumn || getEnemyDef(f.defId).backRow);
+}
+
+function regionTick(s: TraceState, r: RegionRun, dt: number): EnemyHit[] {
+  const out: EnemyHit[] = [];
+  r.timeLeft -= dt;
+  if (r.timeLeft <= 0) {
+    r.timeLeft = 0;
+    r.reason = 'timeout';
+    s.over = true;
+    return out;
+  }
+  const boss = r.foes.find((f) => f.boss);
+  if (boss) {
+    const def = getEnemyDef(boss.defId);
+    if (def.ability === 'regen')
+      boss.hp = Math.min(boss.maxHp, boss.hp + boss.maxHp * BOSS.regenPerSec * dt);
+    if (def.ability === 'summonEscorts' && def.escortId) {
+      r.summonClock -= dt;
+      if (r.summonClock <= 0) {
+        r.summonClock += def.summonInterval ?? 5;
+        if (r.foes.filter((f) => f.escort).length < (def.escortCount ?? 0))
+          r.foes.unshift(spawnFoe(r, def.escortId, true));
+      }
+    }
+  }
+  for (const f of attackers(r)) {
+    f.clock -= dt;
+    while (f.clock <= 0 && !s.over) {
+      f.clock += f.interval;
+      const damage = Math.round(f.atk);
+      const blocked = Math.min(s.shield, damage);
+      s.shield -= blocked;
+      s.heroHp = Math.max(0, s.heroHp - (damage - blocked));
+      out.push({ damage, blocked, from: f.defId });
+      if (s.heroHp <= 0) {
+        s.over = true;
+        r.reason = 'dead';
+      }
+    }
+  }
+  return out;
+}
+
+function offerRelics(s: TraceState): void {
+  if (s.relics.length >= TRACE.relic.max) return;
+  const pool = TRACE_RELICS.filter((id) => !s.relics.includes(id));
+  const offer: RelicId[] = [];
+  while (pool.length && offer.length < TRACE.relic.offer)
+    offer.push(pool.splice(s.rng.int(pool.length), 1)[0]!);
+  if (offer.length) s.offer = offer;
+}
+
 function neighbor(cell: number, dir: Dir): number {
   const { w, h } = TRACE.board;
   const x = (cell % w) + STEP[dir][0];
@@ -310,7 +573,8 @@ function fire(
   const item = pieceItem(s, s.cells[cells[0]!]!)!;
   const defId = item.defId;
   const guardGear = getItemDef(defId).kind === 'defense';
-  const power = basePower(item);
+  // The hero's attack upgrades count for attack gear only, as in the main game
+  const power = basePower(item) * (guardGear ? 1 : (s.run?.attackMult ?? 1));
 
   // Techniques: the weapons of the last three traces. A cascade can finish one but never breaks one
   let tech: TechniqueDef | undefined;
@@ -429,19 +693,19 @@ function fire(
   s.shield = Math.min(s.heroMax * TRACE.shieldCap, s.shield + guard);
   s.best = Math.max(s.best, damage);
   let kills = 0;
-  s.enemyHp -= damage;
-  if (s.enemyHp <= 0) {
-    kills = 1;
-    s.level++;
-    s.enemyMax = enemyMaxAt(s, s.level);
-    s.enemyHp = s.enemyMax;
-    s.clock = TRACE.enemyInterval;
-    if ((s.level - 1) % R.every === 0 && s.relics.length < R.max) {
-      const pool = TRACE_RELICS.filter((id) => !has(id));
-      const offer: RelicId[] = [];
-      while (pool.length && offer.length < R.offer)
-        offer.push(pool.splice(s.rng.int(pool.length), 1)[0]!);
-      if (offer.length) s.offer = offer;
+  let foes: FoeView | undefined;
+  if (s.run) {
+    foes = hitFoes(s, s.run, damage, getItemDef(defId).element ?? 'physical');
+    kills = foes.killed.length;
+  } else {
+    s.enemyHp -= damage;
+    if (s.enemyHp <= 0) {
+      kills = 1;
+      s.level++;
+      s.enemyMax = enemyMaxAt(s, s.level);
+      s.enemyHp = s.enemyMax;
+      s.clock = TRACE.enemyInterval;
+      if ((s.level - 1) % R.every === 0) offerRelics(s);
     }
   }
   if (kind === 'trace') {
@@ -471,6 +735,7 @@ function fire(
     enemyHp: s.enemyHp,
     enemyMax: s.enemyMax,
     level: s.level,
+    ...(foes ? { foes } : {}),
   };
 }
 
@@ -531,12 +796,15 @@ export interface EnemyHit {
   damage: number;
   /** The part the shield took */
   blocked: number;
+  /** Region mode: who hit */
+  from?: string;
 }
 
 /** Run the enemy's clock (the scene stops calling this while a firing plays) */
 export function traceTick(s: TraceState, dt: number): EnemyHit[] {
   const out: EnemyHit[] = [];
   if (s.over || s.offer) return out;
+  if (s.run) return regionTick(s, s.run, dt);
   s.clock -= dt;
   while (s.clock <= 0 && !s.over) {
     s.clock += TRACE.enemyInterval;

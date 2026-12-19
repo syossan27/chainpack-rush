@@ -4,6 +4,7 @@ import {
   boostOf,
   canExtend,
   enemyAttack,
+  newRegionTrace,
   newTrace,
   reachableTechniques,
   takeRelic,
@@ -269,6 +270,71 @@ describe('relics', () => {
     expect(takeRelic(s, pick)).toBe(true);
     expect(s.relics).toEqual([pick]);
     expect(s.offer).toBeNull();
+  });
+});
+
+describe('region mode', () => {
+  const HERO = { maxHp: 100, attackMult: 1, runTime: 30 };
+  const region = (seed = 1): TraceState => {
+    const s = newRegionTrace(seed, SET, 'grassland', HERO);
+    s.cells = QUIET.flat().map((slot, i) => ({ id: 1000 + i, slot, boosts: [] }));
+    s.made = 2000;
+    return s;
+  };
+
+  it('starts on the first group with the main game numbers', () => {
+    const s = region();
+    const r = s.run!;
+    expect(s.heroMax).toBe(100);
+    expect(r.foes.length).toBeGreaterThanOrEqual(r.region.groupSize[0]);
+    expect(r.foes.every((f) => !f.boss)).toBe(true);
+    expect(r.timeLeft).toBe(30);
+  });
+
+  it('carries the rest of a firing through the group, but not into the next one', () => {
+    const s = region();
+    const r = s.run!;
+    r.foes.forEach((f) => (f.hp = 1));
+    const n = r.foes.length;
+    const before = r.groups.length;
+    const w = traceFire(s, [4 * W])![0]!; // one sword: far more than 1 HP each
+    expect(w.foes!.killed).toHaveLength(n);
+    expect(r.groups.length + (r.bossCame ? 1 : 0)).toBe(before - 1 + (r.bossCame ? 1 : 0));
+    expect(r.foes[0]!.hp).toBe(r.foes[0]!.maxHp);
+    expect(r.kills).toBe(n);
+    expect(r.gold).toBe(n * r.region.goldPerKill);
+  });
+
+  it('gives time and offers relics for a boss, and ends on the timer', () => {
+    const s = region();
+    const r = s.run!;
+    r.groups = [];
+    r.foes.forEach((f) => (f.hp = 1));
+    traceFire(s, [4 * W]);
+    expect(r.foes.some((f) => f.boss)).toBe(true);
+    r.foes.forEach((f) => (f.hp = 1));
+    const w = traceFire(s, [4 * W + 1])![0]!;
+    expect(w.foes!.bossKilled).toBe(true);
+    expect(r.bosses).toBe(1);
+    expect(r.loop).toBe(2);
+    expect(r.timeLeft).toBe(38);
+    expect(s.offer).not.toBeNull();
+    takeRelic(s, null);
+    r.foes.forEach((f) => (f.clock = 1e9));
+    traceTick(s, 40);
+    expect(s.over).toBe(true);
+    expect(r.reason).toBe('timeout');
+  });
+
+  it('lets only the front two attack', () => {
+    const s = region();
+    const r = s.run!;
+    r.foes.forEach((f) => {
+      f.clock = 0.1;
+      f.interval = 1e9;
+      f.atk = 1;
+    });
+    expect(traceTick(s, 0.2)).toHaveLength(2);
   });
 });
 

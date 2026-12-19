@@ -3,11 +3,13 @@
 // The save is read (to offer the player's gear for the set) and never changed (see src/core/trace.ts)
 import Phaser from 'phaser';
 import { sfx, sfxChainStep } from '../audio/sfx';
+import { heroStats } from '../core/economy';
 import { boardUids } from '../core/stack';
 import {
   TRACE,
   canExtend,
   enemyAttack,
+  newRegionTrace,
   newTrace,
   reachableTechniques,
   takeRelic,
@@ -15,10 +17,13 @@ import {
   traceFire,
   traceTick,
   type Boost,
+  type FoeView,
   type TraceState,
   type TraceWave,
 } from '../core/trace';
 import type { ItemInstance } from '../core/types';
+import { getEnemyDef } from '../data/enemies';
+import { REGIONS } from '../data/regions';
 import { getRelic, type RelicId } from '../data/relics';
 import { getTechnique } from '../data/techniques';
 import { t } from '../i18n';
@@ -38,6 +43,8 @@ const POWER_COLOR = 0xffffff;
 let run: TraceState | null = null;
 let picked: string[] | null = null;
 let bestLevel = 1;
+/** The region whose enemies the run fights (null: the trial's own enemy, one after another) */
+let regionId: string | null = REGIONS[0]!.id;
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const cx = (cell: number) => LEFT + (cell % TRACE.board.w) * CELL + CELL / 2;
@@ -106,6 +113,7 @@ export class TraceScene extends Phaser.Scene {
   private note!: Phaser.GameObjects.Text;
   private historyRow!: Phaser.GameObjects.Container;
   private relicRow!: Phaser.GameObjects.Container;
+  private timeText!: Phaser.GameObjects.Text;
   private setRow!: Phaser.GameObjects.Container;
 
   constructor() {
@@ -130,6 +138,7 @@ export class TraceScene extends Phaser.Scene {
     this.enemyBar = new Bar(this, 48, 166, W - 96, 26, 'red');
     this.historyRow = this.add.container(0, 238);
     this.relicRow = this.add.container(0, 238);
+    this.timeText = this.add.text(W - 40, 56, '', textStyle(30, COLORS.gold)).setOrigin(1, 0.5);
 
     panel(
       this,
@@ -189,6 +198,8 @@ export class TraceScene extends Phaser.Scene {
   override update(_time: number, delta: number): void {
     if (this.busy || this.picking || this.ended) return;
     const hits = traceTick(this.s, delta / 1000);
+    this.refreshTime();
+    if (this.s.over && !hits.length) this.finish();
     if (!hits.length) return;
     for (const h of hits) {
       sfx(h.damage > h.blocked ? 'heroHurt' : 'defense');
@@ -215,7 +226,10 @@ export class TraceScene extends Phaser.Scene {
   }
 
   private start(): void {
-    run = newTrace((Date.now() % 100000) + 1, this.pickedItems());
+    const seed = (Date.now() % 100000) + 1;
+    run = regionId
+      ? newRegionTrace(seed, this.pickedItems(), regionId, heroStats(getSave()))
+      : newTrace(seed, this.pickedItems());
     this.s = run;
     this.ended = false;
     this.busy = false;
@@ -251,6 +265,27 @@ export class TraceScene extends Phaser.Scene {
       .text(W / 2, H / 2 + 346, '', { ...textStyle(20, COLORS.textDim), align: 'center' })
       .setOrigin(0.5, 0);
     root.add([count, techs]);
+    // Who to fight: the trial's own enemy, or a region the save has opened
+    const foes: (string | null)[] = [
+      null,
+      ...REGIONS.filter((r) => getSave().progress.unlocked.includes(r.id)).map((r) => r.id),
+    ];
+    const foeName = () => {
+      const r = REGIONS.find((x) => x.id === regionId);
+      return t('相手: {name}', { name: r ? t(r.name) : t('試作の敵') });
+    };
+    const foeBtn = new Button(
+      this,
+      W / 2,
+      H / 2 + 220,
+      foeName(),
+      () => {
+        regionId = foes[(foes.indexOf(regionId) + 1) % foes.length] ?? null;
+        foeBtn.setText(foeName());
+      },
+      { width: 380, height: 64, skin: 'blue', fontSize: 24 },
+    );
+    root.add(foeBtn);
     const marks = this.add.graphics();
     const size = 100;
     const perRow = 6;
@@ -307,6 +342,7 @@ export class TraceScene extends Phaser.Scene {
     // A run in play can go on with the set it has
     if (this.s && !this.s.over && !this.ended) {
       const before = picked!.slice();
+      const foeBefore = regionId;
       root.add(
         new Button(
           this,
@@ -315,6 +351,7 @@ export class TraceScene extends Phaser.Scene {
           t('閉じる'),
           () => {
             picked = before;
+            regionId = foeBefore;
             root.destroy();
             this.picking = false;
           },
@@ -389,7 +426,7 @@ export class TraceScene extends Phaser.Scene {
     };
     root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.75).setInteractive());
     root.add(panel(this, W / 2, H / 2, W - 60, 640, 'panel'));
-    root.add(ribbon(this, W / 2, H / 2 - 270, offer ? t('遺物を選ぶ') : t('遺物')));
+    root.add(ribbon(this, W / 2, H / 2 - 270, offer ? t('レリックを選ぶ') : t('レリック')));
     list.forEach((id, i) => {
       const def = getRelic(id)!;
       const y = H / 2 - 170 + i * 124;
@@ -525,10 +562,34 @@ export class TraceScene extends Phaser.Scene {
     this.note.setText(t('同じ武器をなぞって、指を離すと発火'));
   }
 
+  private refreshTime(): void {
+    const r = this.s.run;
+    this.timeText.setText(r ? t('{s}秒', { s: r.timeLeft.toFixed(1) }) : '');
+  }
+
+  /** Region mode: the front enemy and how many stand with it */
+  private refreshFoes(v?: FoeView): void {
+    const r = this.s.run!;
+    const f = v ? v.front : (r.foes[0] ?? null);
+    const count = v ? v.count : r.foes.length;
+    const loop = v ? v.loop : r.loop;
+    const name = f ? t(getEnemyDef(f.defId).name) : '';
+    this.enemyText.setText(
+      `${t('{n}周目', { n: loop })} ${name}${count > 1 ? `  ${t('あと{n}体', { n: count - 1 })}` : ''}`,
+    );
+    fitText(this.enemyText, W - 300);
+    this.enemyHpText.setText(f ? `${Math.max(0, Math.ceil(f.hp))} / ${Math.ceil(f.maxHp)}` : '');
+    this.enemyBar.setRatio(f ? f.hp / f.maxHp : 0);
+  }
+
   private refreshBars(level = this.s.level, hp = this.s.enemyHp, max = this.s.enemyMax): void {
-    this.enemyText.setText(t('敵 {n}体目', { n: level }));
-    this.enemyHpText.setText(`${Math.max(0, Math.ceil(hp))} / ${max}`);
-    this.enemyBar.setRatio(hp / max);
+    if (this.s.run) this.refreshFoes();
+    else {
+      this.enemyText.setText(t('敵 {n}体目', { n: level }));
+      this.enemyHpText.setText(`${Math.max(0, Math.ceil(hp))} / ${max}`);
+      this.enemyBar.setRatio(hp / max);
+    }
+    this.refreshTime();
     this.heroText.setText(`HP ${Math.ceil(this.s.heroHp)} / ${this.s.heroMax}`);
     this.heroBar.setRatio(this.s.heroHp / this.s.heroMax);
     this.shieldText.setText(this.s.shield > 0 ? t('盾 {n}', { n: Math.ceil(this.s.shield) }) : '');
@@ -689,7 +750,11 @@ export class TraceScene extends Phaser.Scene {
         await this.wait(70);
       }
       for (const id of w.relics) this.flashRelic(id);
-      if (w.heal) this.float(W / 2, 900, `+${w.heal}`, '#8cf08c', 30);
+      if (w.heal) {
+        this.float(W / 2, 900, `+${w.heal}`, '#8cf08c', 30);
+        this.heroText.setText(`HP ${Math.ceil(this.s.heroHp)} / ${this.s.heroMax}`);
+        this.heroBar.setRatio(this.s.heroHp / this.s.heroMax);
+      }
       if (w.damage) {
         this.float(W / 2, 200, `${w.damage}`, tech ? '#ff9a4a' : '#ffffff', tech ? 52 : 40);
         sfx(tech ? 'explode' : 'hit');
@@ -714,7 +779,13 @@ export class TraceScene extends Phaser.Scene {
       }
       for (const b of w.blocks) this.pop(b.id);
       // The enemy as it was hit (a beaten one shows empty before the next comes)
-      if (w.kills) {
+      if (w.foes) {
+        if (w.foes.bossKilled) this.banner(t('ボス撃破！'), '#ffd84a', 46);
+        else if (w.kills) this.float(W / 2, 150, `${t('撃破！')} ×${w.kills}`, '#ffd84a', 40);
+        if (w.kills) sfx('enemyDown');
+        if (w.foes.blocked) this.float(W / 2, 150, t('効かない！'), '#b0b0c0', 36);
+        this.refreshFoes(w.foes);
+      } else if (w.kills) {
         this.refreshBars(level, 0, this.enemyMaxShown(level, w));
         this.float(W / 2, 150, t('撃破！'), '#ffd84a', 40);
         sfx('enemyDown');
@@ -743,7 +814,8 @@ export class TraceScene extends Phaser.Scene {
       }
       await this.wait(200);
       level = w.level;
-      this.refreshBars(w.level, w.enemyHp, w.enemyMax);
+      if (w.foes) this.refreshFoes(w.foes);
+      else this.refreshBars(w.level, w.enemyHp, w.enemyMax);
     }
     if (!this.sys.isActive()) return;
     bestLevel = Math.max(bestLevel, this.s.level);
@@ -766,26 +838,46 @@ export class TraceScene extends Phaser.Scene {
     const root = this.add.container(0, 0).setDepth(2000);
     root.add(this.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.7).setInteractive());
     root.add(panel(this, W / 2, H / 2, W - 100, 520, 'panel'));
-    root.add(ribbon(this, W / 2, H / 2 - 210, t('力尽きた')));
+    const r = this.s.run;
     root.add(
-      this.add
-        .text(W / 2, H / 2 - 110, t('{n}体目まで', { n: this.s.level }), textStyle(44, COLORS.gold))
-        .setOrigin(0.5),
+      ribbon(this, W / 2, H / 2 - 210, r?.reason === 'timeout' ? t('時間切れ！') : t('力尽きた')),
     );
     root.add(
       this.add
-        .text(W / 2, H / 2 - 40, t('最大の一撃 {n}', { n: this.s.best }), textStyle(26))
+        .text(
+          W / 2,
+          H / 2 - 110,
+          r ? t('到達 {loop}周目', { loop: r.loop }) : t('{n}体目まで', { n: this.s.level }),
+          textStyle(44, COLORS.gold),
+        )
         .setOrigin(0.5),
     );
     root.add(
       this.add
         .text(
           W / 2,
-          H / 2 + 6,
-          t('最高 {n}体目  敵の攻撃 {a}', { n: bestLevel, a: enemyAttack(this.s) }),
-          textStyle(20, COLORS.textDim),
+          H / 2 - 40,
+          r
+            ? `${t('ボス撃破')} ${r.bosses}  ${t('倒した数 {n}', { n: r.kills })}`
+            : t('最大の一撃 {n}', { n: this.s.best }),
+          textStyle(26),
         )
         .setOrigin(0.5),
+    );
+    root.add(
+      fitText(
+        this.add
+          .text(
+            W / 2,
+            H / 2 + 6,
+            r
+              ? `${t('ゴールド')} ${r.gold}  ${t('装備 {n}個', { n: r.drops })}  ${t('（試作なので受け取れない）')}`
+              : t('最高 {n}体目  敵の攻撃 {a}', { n: bestLevel, a: enemyAttack(this.s) }),
+            textStyle(20, COLORS.textDim),
+          )
+          .setOrigin(0.5),
+        W - 160,
+      ),
     );
     root.add(
       new Button(
